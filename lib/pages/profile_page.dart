@@ -269,9 +269,10 @@ class ProfilePage extends StatelessWidget {
                         icon: Icons.location_on_outlined,
                         title: "Delivery Address",
                         subtitle: "Manage your delivery addresses",
-                        onTap: () {
-                          // Address
-                        },
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const AddressListPage()),
+                        ),
                       ),
                       _menuTile(
                         icon: Icons.credit_card_outlined,
