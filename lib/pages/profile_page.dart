@@ -3,6 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/models/CardItem_model.dart';
+import 'package:handa_grocery/pages/order_history_screen.dart';
+import 'package:handa_grocery/pages/payment_methods_page.dart';
 import 'package:handa_grocery/services/order_service.dart';
 import 'package:handa_grocery/services/wishlist_service.dart';
 import '../auth/login/auth/auth_view.dart';
@@ -262,9 +264,10 @@ class ProfilePage extends StatelessWidget {
                         icon: Icons.shopping_bag_outlined,
                         title: "My Orders",
                         subtitle: "View your recent orders",
-                        onTap: () {
-                          // My orders
-                        },
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const OrderHistoryScreen()),
+                        ),
                       ),
                       _menuTile(
                         icon: Icons.location_on_outlined,
@@ -279,7 +282,10 @@ class ProfilePage extends StatelessWidget {
                         icon: Icons.credit_card_outlined,
                         title: "Payment Methods",
                         subtitle: "Manage your payment options",
-                        onTap: () {},
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const PaymentMethodsPage()),
+                        ),
                       ),
                     ],
                   ),
