@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/address_model.dart';
-import '../services/address_service.dart';
+import '../services/address_serice.dart';
 import 'address_list_page.dart' show kPrimary;
 
 class AddEditAddressPage extends StatefulWidget {

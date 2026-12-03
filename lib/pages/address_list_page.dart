@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/address_model.dart';
-import '../services/address_service.dart';
-import 'add_edit_address_page.dart';
+import '../services/address_serice.dart';
+import 'edit_address_page.dart';
 
 // TODO: replace with your existing app green constant
 const Color kPrimary = Color(0xFF2E7D4F);
