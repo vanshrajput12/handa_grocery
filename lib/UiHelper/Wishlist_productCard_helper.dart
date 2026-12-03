@@ -66,7 +66,10 @@ class _WishlistProductCardHelperState extends State<WishlistProductCardHelper> {
                       padding: const EdgeInsets.all(13),
                       child: Hero(
                         tag: product.text,
-                        child: ProductImage(path: product.image, fit: BoxFit.cover),
+                        child: ProductImage(
+                          path: product.image,
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ),
                   ),
@@ -119,7 +122,7 @@ class _WishlistProductCardHelperState extends State<WishlistProductCardHelper> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    "₹${product.price}",
+                    _cleanPrice(product.price),
                     style: GoogleFonts.poppins(
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
@@ -198,4 +201,9 @@ class _WishlistProductCardHelperState extends State<WishlistProductCardHelper> {
       );
     }
   }
+}
+
+// Always shows exactly one ₹, whether or not the stored price already has it.
+String _cleanPrice(String price) {
+  return '₹${price.replaceAll('₹', '').trim()}';
 }
