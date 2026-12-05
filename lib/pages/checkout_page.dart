@@ -12,7 +12,6 @@ import '../services/address_serice.dart';
 import '../services/cart_service.dart';
 import '../services/order_service.dart';
 
-
 import 'address_list_page.dart';
 import 'edit_address_page.dart';
 import 'order_success.dart';
@@ -40,6 +39,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool isPlacingOrder = false;
   bool isLoadingAddress = true;
 
+  // Delivery charge state
+  bool isCheckingFirstOrder = true;
+  bool isFirstOrder = false;
+
   // Address state
   StreamSubscription<List<AddressModel>>? _addressSub;
   List<AddressModel> _addresses = [];
@@ -60,16 +63,79 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return _addresses.first;
   }
 
+  // ============================================================
+  // DELIVERY CHARGE
+  //   first order of the user  -> FREE
+  //   items total below 50     -> Rs 10
+  //   items total 50 to 100    -> Rs 5
+  //   items total above 100    -> FREE
+  // ============================================================
+
+  double get _itemsTotal => cartService.totalAmount.toDouble();
+
+  double get _deliveryCharge {
+    if (isFirstOrder) return 0;
+
+    final double total = _itemsTotal;
+
+    if (total < 50) return 10;
+    if (total <= 100) return 5;
+    return 0;
+  }
+
+  double get _grandTotal => _itemsTotal + _deliveryCharge;
+
+  String _money(double value) => "₹${value.toStringAsFixed(0)}";
+
   @override
   void initState() {
     super.initState();
     _initAddresses();
+    _checkFirstOrder();
   }
 
   @override
   void dispose() {
     _addressSub?.cancel();
     super.dispose();
+  }
+
+  // ============================================================
+  // FIRST ORDER CHECK
+  // ============================================================
+
+  Future<void> _checkFirstOrder() async {
+    final User? user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      if (mounted) setState(() => isCheckingFirstOrder = false);
+      return;
+    }
+
+    bool first = false;
+
+    try {
+      // Read from the server so an offline cache can never say "no orders".
+      final QuerySnapshot<Map<String, dynamic>> snap = await FirebaseFirestore
+          .instance
+          .collection('users')
+          .doc(user.uid)
+          .collection('orders')
+          .limit(1)
+          .get(const GetOptions(source: Source.server));
+
+      first = snap.docs.isEmpty;
+    } catch (e) {
+      debugPrint('First order check failed: $e');
+      first = false;
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      isFirstOrder = first;
+      isCheckingFirstOrder = false;
+    });
   }
 
   // ============================================================
@@ -327,7 +393,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                         ),
                                         decoration: BoxDecoration(
                                           color: lightGreen,
-                                          borderRadius: BorderRadius.circular(8),
+                                          borderRadius:
+                                          BorderRadius.circular(8),
                                         ),
                                         child: Text(
                                           "Qty ${item.quantity}",
@@ -358,14 +425,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
                         const SizedBox(height: 8),
 
-                        _priceRow(
-                          "Items",
-                          "₹${cartService.totalAmount.toStringAsFixed(0)}",
-                        ),
+                        _priceRow("Items", _money(_itemsTotal)),
 
                         const SizedBox(height: 8),
 
-                        _priceRow("Delivery", "FREE", valueColor: green),
+                        _priceRow(
+                          "Delivery",
+                          isCheckingFirstOrder
+                              ? "..."
+                              : (_deliveryCharge == 0
+                              ? "FREE"
+                              : _money(_deliveryCharge)),
+                          valueColor: _deliveryCharge == 0 ? green : null,
+                        ),
 
                         const SizedBox(height: 12),
 
@@ -381,7 +453,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           ),
                           child: _priceRow(
                             "Total",
-                            "₹${cartService.totalAmount.toStringAsFixed(0)}",
+                            _money(_grandTotal),
                             isTotal: true,
                           ),
                         ),
@@ -390,6 +462,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ),
 
                   const SizedBox(height: 18),
+
+                  // ======================================================
+                  // DELIVERY INFORMATION
+                  // ======================================================
+                  _buildDeliveryNote(),
 
                   // ======================================================
                   // COD INFORMATION
@@ -454,7 +531,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 width: double.infinity,
                 height: 55,
                 child: ElevatedButton(
-                  onPressed: isPlacingOrder || items.isEmpty
+                  onPressed:
+                  isPlacingOrder || isCheckingFirstOrder || items.isEmpty
                       ? null
                       : _placeOrder,
                   style: ElevatedButton.styleFrom(
@@ -484,7 +562,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                       const SizedBox(width: 9),
                       Text(
-                        "Place Order • ₹${cartService.totalAmount.toStringAsFixed(0)}",
+                        "Place Order • ${_money(_grandTotal)}",
                         style: GoogleFonts.poppins(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -499,6 +577,81 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ],
       ),
     );
+  }
+
+  // ============================================================
+  // DELIVERY NOTE (first order banner / how to get free delivery)
+  // ============================================================
+
+  Widget _buildDeliveryNote() {
+    if (isCheckingFirstOrder) return const SizedBox.shrink();
+
+    if (isFirstOrder) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: lightGreen,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFD7EBDD)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.local_shipping_outlined, color: green, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  "Free delivery on your first order!",
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: green,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_deliveryCharge > 0) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: orangeSoft,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.local_shipping_outlined,
+                color: orangeText,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  "Delivery is ₹10 below ₹50 and ₹5 from ₹50 to ₹100. "
+                      "Order above ₹100 for free delivery.",
+                  style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    height: 1.5,
+                    color: const Color(0xFF7A4A1E),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
   }
 
   // ============================================================
@@ -795,6 +948,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void _showOrderConfirmation() {
     final AddressModel a = _selectedAddress!;
 
+    // Freeze the amounts the user is confirming, so exactly these are saved.
+    final double itemsTotal = _itemsTotal;
+    final double fee = _deliveryCharge;
+    final double total = itemsTotal + fee;
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
@@ -901,9 +1059,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         ),
                         _confirmationRow("Payment", "Cash on Delivery"),
                         const SizedBox(height: 8),
+                        _confirmationRow("Items", _money(itemsTotal)),
+                        const SizedBox(height: 8),
+                        _confirmationRow(
+                          "Delivery",
+                          fee == 0 ? "FREE" : _money(fee),
+                        ),
+                        const SizedBox(height: 8),
                         _confirmationRow(
                           "Total",
-                          "₹${cartService.totalAmount.toStringAsFixed(0)}",
+                          _money(total),
                           highlight: true,
                         ),
                       ],
@@ -940,7 +1105,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         child: ElevatedButton(
                           onPressed: () async {
                             Navigator.pop(sheetContext);
-                            await _saveOrder(a);
+                            await _saveOrder(a, fee);
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: green,
@@ -975,7 +1140,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // SAVE ORDER
   // ============================================================
 
-  Future<void> _saveOrder(AddressModel a) async {
+  Future<void> _saveOrder(AddressModel a, double deliveryCharge) async {
     if (isPlacingOrder) {
       return;
     }
@@ -995,6 +1160,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         state: a.state,
         pincode: a.pincode,
         paymentMethod: selectedPaymentMethod,
+        deliveryCharge: deliveryCharge,
       );
 
       // SECOND: CLEAR CART

@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
 import '../services/cart_service.dart';
 
 class OrderService {
@@ -25,11 +24,16 @@ class OrderService {
     required String state,
     required String pincode,
     required String paymentMethod,
+    double deliveryCharge = 0,
   }) async {
     final User? user = _auth.currentUser;
 
     if (user == null) {
       throw Exception("User is not logged in");
+    }
+
+    if (deliveryCharge < 0) {
+      throw Exception("Invalid delivery charge");
     }
 
     final CartService cartService = CartService();
@@ -55,6 +59,10 @@ class OrderService {
       };
     }).toList();
 
+    // Items total (without delivery) and the final amount to collect.
+    final double itemsTotal = cartService.totalAmount.toDouble();
+    final double grandTotal = itemsTotal + deliveryCharge;
+
     final Map<String, dynamic> orderData = {
       'orderId': orderReference.id,
 
@@ -66,7 +74,14 @@ class OrderService {
 
       'totalItems': cartService.itemCount,
 
-      'totalAmount': cartService.totalAmount,
+      // Amount of the products only
+      'itemsTotal': itemsTotal,
+
+      // 0 means free delivery
+      'deliveryCharge': deliveryCharge,
+
+      // Items + delivery = what the customer pays on delivery
+      'totalAmount': grandTotal,
 
       'deliveryAddress': {
         'name': name,
