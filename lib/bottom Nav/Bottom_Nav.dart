@@ -1,5 +1,8 @@
+
 import 'package:crystal_navigation_bar/crystal_navigation_bar.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
 import 'package:handa_grocery/pages/home_page.dart';
 import 'package:handa_grocery/pages/order_history_screen.dart';
 import 'package:handa_grocery/pages/profile_page.dart';
@@ -14,18 +17,47 @@ class BottomNav extends StatefulWidget {
 
 class _BottomNavState extends State<BottomNav> {
   int currentIndex = 0;
-  final List<Widget> pages = [
-    const HomePage(),
-    const OrderHistoryScreen(),
-    WishlistPage(),
-    const ProfilePage(),
-  ];
+
+  Widget _getPage() {
+    switch (currentIndex) {
+      case 0:
+        return const HomePage();
+      case 1:
+        return const OrderHistoryScreen();
+      case 2:
+        return WishlistPage();
+      case 3:
+        return const ProfilePage();
+      default:
+        return const HomePage();
+    }
+  }
+
+  void _onTap(int index) {
+    // Home page is available to everyone.
+    if (index == 0) {
+      setState(() => currentIndex = index);
+      return;
+    }
+
+    // Other tabs require login.
+    if (FirebaseAuth.instance.currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please login to continue.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => currentIndex = index);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(index: currentIndex, children: pages),
+      body: _getPage(),
       bottomNavigationBar: CrystalNavigationBar(
         currentIndex: currentIndex,
         backgroundColor: Colors.transparent,
@@ -33,11 +65,7 @@ class _BottomNavState extends State<BottomNav> {
         outlineBorderColor: Colors.black.withValues(alpha: 0.1),
         indicatorColor: Colors.black,
         unselectedItemColor: Colors.grey,
-        onTap: (index) {
-          setState(() {
-            currentIndex = index;
-          });
-        },
+        onTap: _onTap,
         items: [
           CrystalNavigationBarItem(
             icon: Icons.home,

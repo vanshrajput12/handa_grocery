@@ -1,8 +1,8 @@
-import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/bottom%20Nav/Bottom_Nav.dart';
-
+import 'package:handa_grocery/auth/login/auth/auth_gate.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -13,6 +13,7 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
+
   static const deepGreen = Color(0xFF14573A);
   static const green = Color(0xFF248A52);
   static const orange = Color(0xFFFF9800);
@@ -34,36 +35,62 @@ class _SplashScreenState extends State<SplashScreen>
     _scale = Tween<double>(begin: 0.6, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.0, 0.6, curve: Curves.elasticOut),
+        curve: const Interval(
+          0.0,
+          0.6,
+          curve: Curves.elasticOut,
+        ),
       ),
     );
 
     _fade = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.3, 1.0, curve: Curves.easeIn),
+      curve: const Interval(
+        0.3,
+        1.0,
+        curve: Curves.easeIn,
+      ),
     );
 
-    _slide = Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero)
-        .animate(
+    _slide = Tween<Offset>(
+      begin: const Offset(0, 0.4),
+      end: Offset.zero,
+    ).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.3, 1.0, curve: Curves.easeOut),
+        curve: const Interval(
+          0.3,
+          1.0,
+          curve: Curves.easeOut,
+        ),
       ),
     );
 
     _controller.forward();
 
-    Timer(const Duration(milliseconds: 2800), () {
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 500),
-          pageBuilder: (_, __, ___) => const BottomNav(),
-          transitionsBuilder: (_, animation, __, child) =>
-              FadeTransition(opacity: animation, child: child),
-        ),
-      );
-    });
+    _navigateNext();
+  }
+
+  // Check Firebase authentication through AuthGate.
+  Future<void> _navigateNext() async {
+    await Future.delayed(
+      const Duration(milliseconds: 2800),
+    );
+
+    if (!mounted) return;
+
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 500),
+        pageBuilder: (_, __, ___) => const AuthGate(),
+        transitionsBuilder: (_, animation, __, child) {
+          return FadeTransition(
+            opacity: animation,
+            child: child,
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -89,6 +116,7 @@ class _SplashScreenState extends State<SplashScreen>
           child: Column(
             children: [
               const Spacer(flex: 3),
+
               ScaleTransition(
                 scale: _scale,
                 child: Container(
@@ -112,7 +140,9 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                 ),
               ),
+
               const SizedBox(height: 28),
+
               FadeTransition(
                 opacity: _fade,
                 child: SlideTransition(
@@ -127,7 +157,9 @@ class _SplashScreenState extends State<SplashScreen>
                           color: Colors.white,
                         ),
                       ),
+
                       const SizedBox(height: 6),
+
                       Text(
                         "Fresh essentials, delivered",
                         style: GoogleFonts.poppins(
@@ -139,7 +171,9 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                 ),
               ),
+
               const Spacer(flex: 3),
+
               const SizedBox(
                 height: 26,
                 width: 26,
@@ -148,6 +182,7 @@ class _SplashScreenState extends State<SplashScreen>
                   color: orange,
                 ),
               ),
+
               const SizedBox(height: 48),
             ],
           ),
