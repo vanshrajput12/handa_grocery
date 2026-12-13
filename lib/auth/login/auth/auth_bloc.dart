@@ -21,7 +21,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthForgotPasswordRequested>(_onForgotPasswordRequested);
     on<AuthLogoutRequested>(_onLogoutRequested);
   }
-
   // ----------------------------------------------------------
   // CHECK CURRENT USER
   // ----------------------------------------------------------
