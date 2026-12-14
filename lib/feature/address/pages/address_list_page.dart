@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../models/address_model.dart';
-import '../services/address_serice.dart';
+import '../../../models/address_model.dart';
+import '../../../services/address_serice.dart';
 import 'edit_address_page.dart';
 
 // App green (kept here in case other files import kPrimary)

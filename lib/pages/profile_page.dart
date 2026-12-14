@@ -8,7 +8,7 @@ import 'package:handa_grocery/pages/payment_methods_page.dart';
 import 'package:handa_grocery/services/order_service.dart';
 import 'package:handa_grocery/services/wishlist_service.dart';
 import '../auth/login/auth/auth_view.dart';
-import 'address_list_page.dart';
+import '../feature/address/pages/address_list_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});

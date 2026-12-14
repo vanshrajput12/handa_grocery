@@ -12,8 +12,8 @@ import '../services/address_serice.dart';
 import '../services/cart_service.dart';
 import '../services/order_service.dart';
 
-import 'address_list_page.dart';
-import 'edit_address_page.dart';
+import '../feature/address/pages/address_list_page.dart';
+import '../feature/address/pages/edit_address_page.dart';
 import 'order_success.dart';
 
 class CheckoutScreen extends StatefulWidget {
