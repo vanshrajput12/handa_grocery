@@ -1,6 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-
 import '../../../app/navigation/Bottom_Nav.dart';
 import 'auth_view.dart';
 
