@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:handa_grocery/models/CardItem_model.dart';
-import 'package:handa_grocery/models/cart_item_model.dart';
+import 'package:handa_grocery/feature/home/model/CardItem_model.dart';
+import 'package:handa_grocery/feature/cart/model/cart_item_model.dart';
 
 class CartService extends ChangeNotifier {
   static final CartService _instance = CartService._internal();

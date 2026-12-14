@@ -2,7 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
-import 'models/UserModel.dart';
+import '../../profile/model/UserModel.dart';
 
 class AuthRepository {
   final FirebaseAuth _firebaseAuth;

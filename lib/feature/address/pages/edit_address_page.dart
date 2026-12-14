@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../../models/address_model.dart';
+import '../model/address_model.dart';
 import '../../../services/address_serice.dart';
 
 class AddEditAddressPage extends StatefulWidget {

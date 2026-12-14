@@ -2,13 +2,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:handa_grocery/models/CardItem_model.dart';
-import 'package:handa_grocery/pages/order_history_screen.dart';
-import 'package:handa_grocery/pages/payment_methods_page.dart';
+import 'package:handa_grocery/feature/home/model/CardItem_model.dart';
+import 'package:handa_grocery/feature/orders/pages/order_history_screen.dart';
+import 'package:handa_grocery/feature/payments/pages/payment_methods_page.dart';
 import 'package:handa_grocery/services/order_service.dart';
 import 'package:handa_grocery/services/wishlist_service.dart';
-import '../auth/login/auth/auth_view.dart';
-import '../feature/address/pages/address_list_page.dart';
+import '../../auth/pages/auth_view.dart';
+import '../../address/pages/address_list_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});

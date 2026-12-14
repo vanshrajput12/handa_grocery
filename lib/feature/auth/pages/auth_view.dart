@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:handa_grocery/auth/login/auth/forgot_password_page/forgot_password.dart';
+import 'package:handa_grocery/feature/auth/pages/forgot_password.dart';
 import 'package:handa_grocery/app/navigation/Bottom_Nav.dart';
 import 'package:lottie/lottie.dart';
-import '../../../authrepo.dart';
-import 'auth_bloc.dart';
-import 'auth_event.dart';
-import 'auth_state.dart';
+import '../repo/authrepo.dart';
+import '../bloc/auth_bloc.dart';
+import '../bloc/auth_event.dart';
+import '../bloc/auth_state.dart';
 
 // Applies the Bloc properties to the LOGIN SCREEN through this AUTH PAGE.
 class AuthPage extends StatelessWidget {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/core/widgets/homepage_productCard_helper.dart';
-import 'package:handa_grocery/models/CardItem_model.dart';
+import 'package:handa_grocery/feature/home/model/CardItem_model.dart';
 import 'package:handa_grocery/services/product_service.dart';
 
 class AllProductsPage extends StatefulWidget {

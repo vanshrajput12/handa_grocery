@@ -3,10 +3,10 @@ import 'package:crystal_navigation_bar/crystal_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import 'package:handa_grocery/pages/home_page.dart';
-import 'package:handa_grocery/pages/order_history_screen.dart';
-import 'package:handa_grocery/pages/profile_page.dart';
-import 'package:handa_grocery/pages/wishlist_page.dart';
+import 'package:handa_grocery/feature/home/pages/home_page.dart';
+import 'package:handa_grocery/feature/orders/pages/order_history_screen.dart';
+import 'package:handa_grocery/feature/profile/pages/profile_page.dart';
+import 'package:handa_grocery/feature/wishlist/pages/wishlist_page.dart';
 
 class BottomNav extends StatefulWidget {
   const BottomNav({super.key});

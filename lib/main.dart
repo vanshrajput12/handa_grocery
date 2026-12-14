@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'authrepo.dart';
-import 'pages/splash_screen.dart';
+import 'feature/auth/repo/authrepo.dart';
+import 'feature/auth/pages/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

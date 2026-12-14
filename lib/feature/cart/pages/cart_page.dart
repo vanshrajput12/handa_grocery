@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../core/widgets/Widgets.dart';
-import '../services/cart_service.dart';
-import 'checkout_page.dart';
+import '../../../core/widgets/Widgets.dart';
+import '../../../services/cart_service.dart';
+import '../../checkout/pages/checkout_page.dart';
 
 class CartScreen extends StatelessWidget {
   CartScreen({super.key});

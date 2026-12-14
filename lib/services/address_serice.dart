@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../models/address_model.dart';
+import '../feature/address/model/address_model.dart';
 
 class AddressService {
   AddressService._();

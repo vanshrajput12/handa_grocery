@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/app/navigation/Bottom_Nav.dart';
-import 'package:handa_grocery/auth/login/auth/auth_gate.dart';
+import 'package:handa_grocery/feature/auth/pages/auth_gate.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});

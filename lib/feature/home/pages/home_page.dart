@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/core/widgets/homepage_productCard_helper.dart';
-import 'package:handa_grocery/models/CardItem_model.dart';
-import 'package:handa_grocery/pages/cart_page.dart';
-import 'package:handa_grocery/pages/see_all_item_screen.dart';
+import 'package:handa_grocery/feature/home/model/CardItem_model.dart';
+import 'package:handa_grocery/feature/cart/pages/cart_page.dart';
+import 'package:handa_grocery/feature/home/pages/see_all_item_screen.dart';
 import 'package:handa_grocery/services/product_service.dart';
 
 class HomePage extends StatefulWidget {

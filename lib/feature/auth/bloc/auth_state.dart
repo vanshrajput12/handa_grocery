@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import '../../../models/UserModel.dart';
+import '../../profile/model/UserModel.dart';
 
 abstract class AuthState extends Equatable {
   const AuthState();

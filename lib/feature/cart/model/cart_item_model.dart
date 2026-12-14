@@ -1,4 +1,4 @@
-import 'package:handa_grocery/models/CardItem_model.dart';
+import 'package:handa_grocery/feature/home/model/CardItem_model.dart';
 
 class CartItemModel {
   final CardItemModel product;

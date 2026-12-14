@@ -5,16 +5,16 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../core/widgets/Widgets.dart';
-import '../models/address_model.dart';
+import '../../../core/widgets/Widgets.dart';
+import '../../address/model/address_model.dart';
 
-import '../services/address_serice.dart';
-import '../services/cart_service.dart';
-import '../services/order_service.dart';
+import '../../../services/address_serice.dart';
+import '../../../services/cart_service.dart';
+import '../../../services/order_service.dart';
 
-import '../feature/address/pages/address_list_page.dart';
-import '../feature/address/pages/edit_address_page.dart';
-import 'order_success.dart';
+import '../../address/pages/address_list_page.dart';
+import '../../address/pages/edit_address_page.dart';
+import '../../orders/pages/order_success.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
