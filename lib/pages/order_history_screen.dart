@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../Widgets.dart';
+import '../core/widgets/Widgets.dart';
 import '../services/order_service.dart';
 
 class OrderHistoryScreen extends StatelessWidget {

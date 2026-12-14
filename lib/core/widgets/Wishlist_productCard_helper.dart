@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/services/wishlist_service.dart';
 
-import '../Widgets.dart';
-import '../models/CardItem_model.dart';
-import '../pages/productDetail_page.dart';
+import 'Widgets.dart';
+import '../../models/CardItem_model.dart';
+import '../../pages/productDetail_page.dart';
 
 class WishlistProductCardHelper extends StatefulWidget {
   final CardItemModel product;

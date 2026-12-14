@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../bottom Nav/Bottom_Nav.dart';
+import '../../../app/navigation/Bottom_Nav.dart';
 import 'auth_view.dart';
 
 class AuthGate extends StatelessWidget {

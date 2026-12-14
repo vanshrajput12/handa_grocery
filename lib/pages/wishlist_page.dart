@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:handa_grocery/UiHelper/Wishlist_productCard_helper.dart';
+import 'package:handa_grocery/core/widgets/Wishlist_productCard_helper.dart';
 import 'package:handa_grocery/models/CardItem_model.dart';
 import 'package:handa_grocery/services/wishlist_service.dart';
 

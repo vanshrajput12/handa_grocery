@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/models/CardItem_model.dart';
-import '../Widgets.dart';
+import '../core/widgets/Widgets.dart';
 import '../services/cart_service.dart';
 import '../services/wishlist_service.dart';
 

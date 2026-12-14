@@ -5,7 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../Widgets.dart';
+import '../core/widgets/Widgets.dart';
 import '../models/address_model.dart';
 
 import '../services/address_serice.dart';

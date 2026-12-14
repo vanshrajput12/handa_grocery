@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/pages/productDetail_page.dart';
-import '../Widgets.dart';
-import '../models/CardItem_model.dart';
-import '../services/cart_service.dart';
+import 'Widgets.dart';
+import '../../models/CardItem_model.dart';
+import '../../services/cart_service.dart';
 
 class HomePageCardItem extends StatelessWidget {
   final CardItemModel cardItemModel;

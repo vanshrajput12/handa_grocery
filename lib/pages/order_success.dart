@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:handa_grocery/bottom%20Nav/Bottom_Nav.dart';
+import 'package:handa_grocery/app/navigation/Bottom_Nav.dart';
 import 'order_detail_screen.dart';
 
 class OrderSuccessScreen extends StatelessWidget {
