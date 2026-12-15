@@ -105,3 +105,5 @@ ui-debug.log
 *.tmp
 *.bak
 *.orig
+# Ignore all Flutter plugin dependency files, including duplicates
+.flutter-plugins-dependencies*
