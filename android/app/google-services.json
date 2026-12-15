@@ -94,6 +94,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "298495645162-478q82h7rm9ftrdcfus9qklbve14q9fg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.handagrocery.app",
+            "certificate_hash": "8b1623c0c045bdd94c1df74a7fb9e151a051dba7"
+          }
+        },
+        {
           "client_id": "298495645162-ikfrnuso53q79l16295hp158n4fmft72.apps.googleusercontent.com",
           "client_type": 3
         }

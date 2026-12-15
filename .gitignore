@@ -1,9 +1,17 @@
+
+# ==========================================
 # Miscellaneous
+# ==========================================
 *.class
 *.log
 *.pyc
 *.swp
+*.tmp
+*.bak
+*.orig
 .DS_Store
+.AppleDouble
+.LSOverride
 .atom/
 .build/
 .buildlog/
@@ -12,34 +20,88 @@
 .swiftpm/
 migrate_working_dir/
 
-# IntelliJ related
+# ==========================================
+# IntelliJ / Android Studio
+# ==========================================
 *.iml
 *.ipr
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# ==========================================
+# VS Code
+# ==========================================
+# .vscode/
 
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
+# ==========================================
+# Flutter / Dart
+# ==========================================
 .dart_tool/
+.flutter-plugins
 .flutter-plugins-dependencies
+.packages
 .pub-cache/
 .pub/
 /build/
-/coverage/
+coverage/
+**/doc/api/
 
-# Symbolication related
-app.*.symbols
+# ==========================================
+# Flutter generated files
+# ==========================================
+.flutter-plugins-dependencies
 
-# Obfuscation related
-app.*.map.json
+# ==========================================
+# iOS generated files
+# ==========================================
+ios/Flutter/.last_build_id
+ios/Flutter/Generated*.xcconfig
+ios/Flutter/flutter_export_environment*.sh
+ios/Flutter/ephemeral/
+ios/Pods/
+ios/.symlinks/
+ios/Runner/GeneratedPluginRegistrant.*
 
-# Android Studio will place build artifacts here
+# ==========================================
+# Android generated files
+# ==========================================
+/android/.gradle/
+/android/captures/
+/android/local.properties
+/android/gradle/
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# ==========================================
+# Build outputs
+# ==========================================
+*.apk
+*.aab
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# ==========================================
+# Symbolication
+# ==========================================
+app.*.symbols
+
+# ==========================================
+# Obfuscation
+# ==========================================
+app.*.map.json
+
+# ==========================================
+# Firebase generated logs
+# ==========================================
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# ==========================================
+# Temporary / Backup files
+# ==========================================
+*.tmp
+*.bak
+*.orig
