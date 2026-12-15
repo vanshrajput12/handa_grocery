@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/app/navigation/Bottom_Nav.dart';
-import 'order_detail_screen.dart';
+import 'order_tracking_screen.dart';
 
 class OrderSuccessScreen extends StatelessWidget {
   final String orderId;
@@ -13,9 +13,9 @@ class OrderSuccessScreen extends StatelessWidget {
   static const green = Color(0xFF248A52);
   static const lightGreen = Color(0xFFEAF6ED);
   static const darkText = Color(0xFF25352A);
-  static const amber = Color(0xFFFFB300);
-  static const amberSoft = Color(0xFFFFF4D6);
-  static const amberText = Color(0xFF9A6B00);
+  static const orange = Color(0xFFFF9800);
+  static const orangeSoft = Color(0xFFFFEFDD);
+  static const orangeText = Color(0xFFC25E00);
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +91,8 @@ class OrderSuccessScreen extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => OrderDetailScreen(orderId: orderId),
+                            builder: (_) =>
+                                OrderTrackingScreen(orderId: orderId),
                           ),
                         );
                       },
@@ -106,10 +107,10 @@ class OrderSuccessScreen extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.receipt_long_outlined, size: 20),
+                          const Icon(Icons.local_shipping_outlined, size: 20),
                           const SizedBox(width: 9),
                           Text(
-                            "View Order",
+                            "Track Order",
                             style: GoogleFonts.poppins(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -198,7 +199,7 @@ class OrderSuccessScreen extends StatelessWidget {
             Positioned(
               top: topInset + 46,
               left: 38,
-              child: _dot(10, amber),
+              child: _dot(10, orange),
             ),
             Positioned(
               top: topInset + 86,
@@ -213,7 +214,7 @@ class OrderSuccessScreen extends StatelessWidget {
             Positioned(
               top: topInset + 128,
               right: 30,
-              child: _dot(12, amber.withValues(alpha: 0.9)),
+              child: _dot(12, orange.withValues(alpha: 0.9)),
             ),
 
             // content
@@ -397,14 +398,17 @@ class OrderSuccessScreen extends StatelessWidget {
   Widget _buildProgressCard() {
     const steps = [
       "Placed",
-      "Shipped",
+      "Confirmed",
+      "Preparing",
       "On the way",
       "Delivered",
     ];
 
+    const Color lineColor = Color(0xFFDDE9DE);
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 18),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),
@@ -420,60 +424,79 @@ class OrderSuccessScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            "What happens next",
-            style: GoogleFonts.poppins(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: darkText,
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              "What happens next",
+              style: GoogleFonts.poppins(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: darkText,
+              ),
             ),
           ),
 
           const SizedBox(height: 16),
 
+          // Each step is one equal-width column, so the dot and its label
+          // are always centered on each other.
           Row(
-            children: List.generate(steps.length * 2 - 1, (i) {
-              // connector lines between the dots
-              if (i.isOdd) {
-                return Expanded(
-                  child: Container(
-                    height: 2,
-                    color: const Color(0xFFDDE9DE),
-                  ),
-                );
-              }
-
-              final bool done = i == 0;
-
-              return Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: done ? green : Colors.white,
-                  border: Border.all(
-                    color: done ? green : const Color(0xFFCFE0D3),
-                    width: 2,
-                  ),
-                ),
-                child: done
-                    ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
-                    : null,
-              );
-            }),
-          ),
-
-          const SizedBox(height: 8),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: List.generate(steps.length, (i) {
-              return Text(
-                steps[i],
-                style: GoogleFonts.poppins(
-                  fontSize: 10,
-                  fontWeight: i == 0 ? FontWeight.w700 : FontWeight.w500,
-                  color: i == 0 ? green : Colors.grey.shade500,
+              final bool done = i == 0;
+              final bool first = i == 0;
+              final bool last = i == steps.length - 1;
+
+              return Expanded(
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            height: 2,
+                            color: first ? Colors.transparent : lineColor,
+                          ),
+                        ),
+                        Container(
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: done ? green : Colors.white,
+                            border: Border.all(
+                              color: done ? green : const Color(0xFFCFE0D3),
+                              width: 2,
+                            ),
+                          ),
+                          child: done
+                              ? const Icon(
+                            Icons.check_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          )
+                              : null,
+                        ),
+                        Expanded(
+                          child: Container(
+                            height: 2,
+                            color: last ? Colors.transparent : lineColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      steps[i],
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.poppins(
+                        fontSize: 9.5,
+                        height: 1.3,
+                        fontWeight: done ? FontWeight.w700 : FontWeight.w500,
+                        color: done ? green : Colors.grey.shade500,
+                      ),
+                    ),
+                  ],
                 ),
               );
             }),
@@ -492,7 +515,7 @@ class OrderSuccessScreen extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: amberSoft,
+        color: orangeSoft,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -508,7 +531,7 @@ class OrderSuccessScreen extends StatelessWidget {
             child: const Icon(
               Icons.local_atm_outlined,
               size: 21,
-              color: amberText,
+              color: orangeText,
             ),
           ),
           const SizedBox(width: 12),
@@ -521,7 +544,7 @@ class OrderSuccessScreen extends StatelessWidget {
                   style: GoogleFonts.poppins(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF5E4B14),
+                    color: const Color(0xFF7A4A1E),
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -530,7 +553,7 @@ class OrderSuccessScreen extends StatelessWidget {
                   style: GoogleFonts.poppins(
                     fontSize: 11,
                     height: 1.5,
-                    color: const Color(0xFF6B5A2A),
+                    color: const Color(0xFF7A4A1E),
                   ),
                 ),
               ],
