@@ -6,7 +6,20 @@ import '../../../services/cart_service.dart';
 import '../../checkout/pages/checkout_page.dart';
 
 class CartScreen extends StatelessWidget {
-  CartScreen({super.key});
+  /// true when the screen is a tab inside the bottom navigation:
+  /// no back arrow, and the checkout bar is lifted above the floating nav.
+  final bool embedded;
+
+  /// Called by "Add more items" / "Continue Shopping". The bottom navigation
+  /// passes a function that switches to the Home tab. When null, the screen
+  /// simply goes back (if it was opened as a separate page).
+  final VoidCallback? onContinueShopping;
+
+  CartScreen({
+    super.key,
+    this.embedded = false,
+    this.onContinueShopping,
+  });
 
   final CartService cartService = CartService();
 
@@ -14,8 +27,8 @@ class CartScreen extends StatelessWidget {
   static const green = Color(0xFF248A52);
   static const lightGreen = Color(0xFFEAF6ED);
   static const darkText = Color(0xFF25352A);
-  static const amberSoft = Color(0xFFFFF4D6);
-  static const amberText = Color(0xFF9A6B00);
+  static const orangeSoft = Color(0xFFFFEFDD);
+  static const orangeText = Color(0xFFC25E00);
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +48,7 @@ class CartScreen extends StatelessWidget {
                     ? _emptyCart(context)
                     : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-                  // items + 1 extra row for the "Continue Shopping" button
+                  // items + 1 extra row for the "Add more items" button
                   itemCount: items.length + 1,
                   itemBuilder: (context, index) {
                     if (index == items.length) {
@@ -54,8 +67,16 @@ class CartScreen extends StatelessWidget {
     );
   }
 
-  // Safe "go back to shopping": only pops when there is a page to go back to
+  // Goes back to shopping: switches to the Home tab when embedded in the
+  // bottom navigation, otherwise pops (only if there is a page to go back to).
   void _continueShopping(BuildContext context) {
+    final VoidCallback? callback = onContinueShopping;
+
+    if (callback != null) {
+      callback();
+      return;
+    }
+
     if (Navigator.of(context).canPop()) {
       Navigator.pop(context);
     }
@@ -63,7 +84,7 @@ class CartScreen extends StatelessWidget {
 
   // ================= GREEN CURVED HEADER =================
   Widget _buildHeader(BuildContext context, int itemCount) {
-    final bool canPop = Navigator.of(context).canPop();
+    final bool showBack = !embedded && Navigator.of(context).canPop();
 
     return Container(
       width: double.infinity,
@@ -84,7 +105,7 @@ class CartScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
           child: Row(
             children: [
-              if (canPop) ...[
+              if (showBack) ...[
                 Material(
                   color: Colors.white,
                   shape: const CircleBorder(),
@@ -162,20 +183,20 @@ class CartScreen extends StatelessWidget {
           alignment: Alignment.centerRight,
           padding: const EdgeInsets.only(right: 24),
           decoration: BoxDecoration(
-            color: Colors.red.shade50,
+            color: orangeSoft,
             borderRadius: BorderRadius.circular(22),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.delete_outline_rounded, color: Colors.red.shade400),
+              const Icon(Icons.delete_outline_rounded, color: orangeText),
               const SizedBox(height: 2),
               Text(
                 "Remove",
                 style: GoogleFonts.poppins(
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
-                  color: Colors.red.shade400,
+                  color: orangeText,
                 ),
               ),
             ],
@@ -333,7 +354,7 @@ class CartScreen extends StatelessWidget {
     );
   }
 
-  // ================= CONTINUE SHOPPING (below the items) =================
+  // ================= ADD MORE ITEMS (below the items) =================
   Widget _continueShoppingOutlined(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 2, bottom: 6),
@@ -364,8 +385,14 @@ class CartScreen extends StatelessWidget {
 
   // ================= BOTTOM SUMMARY =================
   Widget _buildSummary(BuildContext context) {
+    // When the cart is a tab, the floating navigation bar sits at the bottom
+    // of the screen. Lift the checkout bar so the nav never covers it.
+    final double systemBottom = MediaQuery.of(context).padding.bottom;
+    final double navClearance =
+    embedded ? (92 - systemBottom).clamp(0.0, 92.0).toDouble() : 0.0;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 16 + navClearance),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: const BorderRadius.only(
@@ -507,7 +534,10 @@ class CartScreen extends StatelessWidget {
 
   // ================= EMPTY CART =================
   Widget _emptyCart(BuildContext context) {
-    final bool canPop = Navigator.of(context).canPop();
+    // The button is shown when there is somewhere to go: the Home tab
+    // (embedded) or a previous page.
+    final bool canGoBack =
+        onContinueShopping != null || Navigator.of(context).canPop();
 
     return Center(
       child: SingleChildScrollView(
@@ -550,14 +580,14 @@ class CartScreen extends StatelessWidget {
                       height: 38,
                       width: 38,
                       decoration: BoxDecoration(
-                        color: amberSoft,
+                        color: orangeSoft,
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.white, width: 3),
                       ),
                       child: const Icon(
                         Icons.eco_outlined,
                         size: 18,
-                        color: amberText,
+                        color: orangeText,
                       ),
                     ),
                   ),
@@ -588,7 +618,7 @@ class CartScreen extends StatelessWidget {
               ),
             ),
 
-            if (canPop) ...[
+            if (canGoBack) ...[
               const SizedBox(height: 28),
 
               // CONTINUE SHOPPING

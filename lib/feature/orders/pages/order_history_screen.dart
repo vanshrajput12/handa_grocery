@@ -325,7 +325,9 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen>
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      // Bottom space keeps the last order card clear of the floating
+      // bottom navigation bar.
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
       itemCount: docs.length,
       itemBuilder: (context, index) {
         final doc = docs[index];

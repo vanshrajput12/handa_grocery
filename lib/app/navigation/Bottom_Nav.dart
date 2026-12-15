@@ -1,8 +1,8 @@
-
 import 'package:crystal_navigation_bar/crystal_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import 'package:handa_grocery/feature/cart/pages/cart_page.dart';
 import 'package:handa_grocery/feature/home/pages/home_page.dart';
 import 'package:handa_grocery/feature/orders/pages/order_history_screen.dart';
 import 'package:handa_grocery/feature/profile/pages/profile_page.dart';
@@ -16,32 +16,38 @@ class BottomNav extends StatefulWidget {
 }
 
 class _BottomNavState extends State<BottomNav> {
-  int currentIndex = 0;
+  static const int homeTab = 0;
+  static const int cartTab = 1;
+  static const int ordersTab = 2;
+  static const int wishlistTab = 3;
+  static const int profileTab = 4;
+
+  // Tabs anyone can open. All other tabs require login.
+  static const Set<int> _openTabs = {homeTab, cartTab};
+
+  int currentIndex = homeTab;
 
   Widget _getPage() {
     switch (currentIndex) {
-      case 0:
-        return const HomePage();
-      case 1:
+      case homeTab:
+        return HomePage(onOpenCart: () => _onTap(cartTab));
+      case cartTab:
+        return CartScreen();
+      case ordersTab:
         return const OrderHistoryScreen();
-      case 2:
+      case wishlistTab:
         return WishlistPage();
-      case 3:
+      case profileTab:
         return const ProfilePage();
       default:
-        return const HomePage();
+        return HomePage(onOpenCart: () => _onTap(cartTab));
     }
   }
 
   void _onTap(int index) {
-    // Home page is available to everyone.
-    if (index == 0) {
-      setState(() => currentIndex = index);
-      return;
-    }
-
-    // Other tabs require login.
-    if (FirebaseAuth.instance.currentUser == null) {
+    if (!_openTabs.contains(index) &&
+        FirebaseAuth.instance.currentUser == null) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please login to continue.'),
@@ -55,35 +61,54 @@ class _BottomNavState extends State<BottomNav> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBody: true,
-      body: _getPage(),
-      bottomNavigationBar: CrystalNavigationBar(
-        currentIndex: currentIndex,
-        backgroundColor: Colors.transparent,
-        borderWidth: 2,
-        outlineBorderColor: Colors.black.withValues(alpha: 0.1),
-        indicatorColor: Colors.black,
-        unselectedItemColor: Colors.grey,
-        onTap: _onTap,
-        items: [
-          CrystalNavigationBarItem(
-            icon: Icons.home,
-            selectedColor: Colors.black,
-          ),
-          CrystalNavigationBarItem(
-            icon: Icons.shopping_cart,
-            selectedColor: Colors.black,
-          ),
-          CrystalNavigationBarItem(
-            icon: Icons.favorite,
-            selectedColor: Colors.black,
-          ),
-          CrystalNavigationBarItem(
-            icon: Icons.person,
-            selectedColor: Colors.black,
-          ),
-        ],
+    // Android back button: on any other tab, go back to Home first
+    // instead of closing the app.
+    return PopScope(
+      canPop: currentIndex == homeTab,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          setState(() => currentIndex = homeTab);
+        }
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: _getPage(),
+        bottomNavigationBar: CrystalNavigationBar(
+          currentIndex: currentIndex,
+          backgroundColor: Colors.transparent,
+          borderWidth: 2,
+          outlineBorderColor: Colors.black.withValues(alpha: 0.1),
+          indicatorColor: Colors.black,
+          unselectedItemColor: Colors.grey,
+          onTap: _onTap,
+          items: [
+            // Home
+            CrystalNavigationBarItem(
+              icon: Icons.home,
+              selectedColor: Colors.black,
+            ),
+            // Cart
+            CrystalNavigationBarItem(
+              icon: Icons.shopping_cart,
+              selectedColor: Colors.black,
+            ),
+            // Orders (different icon from Cart)
+            CrystalNavigationBarItem(
+              icon: Icons.receipt_long,
+              selectedColor: Colors.black,
+            ),
+            // Wishlist
+            CrystalNavigationBarItem(
+              icon: Icons.favorite,
+              selectedColor: Colors.black,
+            ),
+            // Profile
+            CrystalNavigationBarItem(
+              icon: Icons.person,
+              selectedColor: Colors.black,
+            ),
+          ],
+        ),
       ),
     );
   }

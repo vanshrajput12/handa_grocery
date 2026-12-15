@@ -7,7 +7,12 @@ import 'package:handa_grocery/feature/home/pages/see_all_item_screen.dart';
 import 'package:handa_grocery/services/product_service.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  /// Called when the cart icon in the header is tapped. The bottom navigation
+  /// passes a function that switches to its Cart tab. When null, the Cart
+  /// screen is opened as a separate page instead.
+  final VoidCallback? onOpenCart;
+
+  const HomePage({super.key, this.onOpenCart});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -39,6 +44,20 @@ class _HomePageState extends State<HomePage> {
       _streamCategory = category;
       _productStream = productService.streamCategory(category);
     }
+  }
+
+  void _openCart() {
+    final openCart = widget.onOpenCart;
+
+    if (openCart != null) {
+      openCart();
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => CartScreen()),
+    );
   }
 
   @override
@@ -186,12 +205,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                   _circleButton(
                     icon: Icons.shopping_cart_outlined,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => CartScreen()),
-                      );
-                    },
+                    onTap: _openCart,
                   ),
                   const SizedBox(width: 10),
                   _circleButton(
