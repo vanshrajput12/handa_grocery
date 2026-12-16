@@ -7,6 +7,7 @@ import '../../../services/address_serice.dart';
 
 class AddEditAddressPage extends StatefulWidget {
   final AddressModel? address; // null = add, non-null = edit
+
   const AddEditAddressPage({super.key, this.address});
 
   @override
@@ -21,69 +22,135 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
   static const background = Color(0xFFF7F9F6);
   static const fieldBorder = Color(0xFFE3ECE5);
   static const lightGreen = Color(0xFFE8F3EC);
+  static const orangeText = Color(0xFFC25E00);
 
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _name, _phone, _line1, _line2, _city, _state, _pin;
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  late final TextEditingController _name;
+  late final TextEditingController _phone;
+  late final TextEditingController _line1;
+  late final TextEditingController _line2;
+  late final TextEditingController _landmark;
+  late final TextEditingController _city;
+  late final TextEditingController _state;
+  late final TextEditingController _pin;
+
   String _label = 'Home';
   bool _isDefault = false;
   bool _saving = false;
 
+  /// true while adding the customer's very first address (always default)
+  bool _isFirst = false;
+
+  /// The default address cannot be switched off from its own form.
+  bool get _lockedOn => _isFirst || (widget.address?.isDefault ?? false);
+
   @override
   void initState() {
     super.initState();
-    final a = widget.address;
+    final AddressModel? a = widget.address;
+
     _name = TextEditingController(text: a?.fullName);
     _phone = TextEditingController(text: a?.phone);
     _line1 = TextEditingController(text: a?.line1);
     _line2 = TextEditingController(text: a?.line2);
+    _landmark = TextEditingController(text: a?.landmark);
     _city = TextEditingController(text: a?.city);
     _state = TextEditingController(text: a?.state);
     _pin = TextEditingController(text: a?.pincode);
     _label = a?.label ?? 'Home';
     _isDefault = a?.isDefault ?? false;
+
+    if (a == null) _checkFirstAddress();
+  }
+
+  Future<void> _checkFirstAddress() async {
+    try {
+      final bool hasAny = await AddressService.hasAny();
+
+      if (!mounted || hasAny) return;
+
+      setState(() {
+        _isFirst = true;
+        _isDefault = true;
+      });
+    } catch (e) {
+      debugPrint('First address check skipped: $e');
+    }
   }
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _line1, _line2, _city, _state, _pin]) {
+    for (final c in [
+      _name,
+      _phone,
+      _line1,
+      _line2,
+      _landmark,
+      _city,
+      _state,
+      _pin,
+    ]) {
       c.dispose();
     }
     super.dispose();
   }
 
+  SnackBar _snackBar(String message) {
+    return SnackBar(
+      content: Text(
+        message,
+        style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500),
+      ),
+      backgroundColor: green,
+      behavior: SnackBarBehavior.floating,
+      margin: const EdgeInsets.all(15),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+    );
+  }
+
   Future<void> _save() async {
+    FocusScope.of(context).unfocus();
+
     if (!_formKey.currentState!.validate()) return;
+
+    // Taken before the await, so it is safe to use after the screen closes.
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool editing = widget.address != null;
+
     setState(() => _saving = true);
+
     try {
-      await AddressService.save(AddressModel(
-        id: widget.address?.id ?? '',
-        label: _label,
-        fullName: _name.text.trim(),
-        phone: _phone.text.trim(),
-        line1: _line1.text.trim(),
-        line2: _line2.text.trim(),
-        city: _city.text.trim(),
-        state: _state.text.trim(),
-        pincode: _pin.text.trim(),
-        isDefault: _isDefault,
-      ));
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.red.shade400,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          content: Text(
-            'Could not save: $e',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-          ),
+      await AddressService.save(
+        AddressModel(
+          id: widget.address?.id ?? '',
+          label: _label,
+          fullName: _name.text.trim(),
+          phone: _phone.text.trim(),
+          line1: _line1.text.trim(),
+          line2: _line2.text.trim(),
+          landmark: _landmark.text.trim(),
+          city: _city.text.trim(),
+          state: _state.text.trim(),
+          pincode: _pin.text.trim(),
+          isDefault: _lockedOn ? true : _isDefault,
         ),
       );
+
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        _snackBar(editing ? 'Address updated' : 'Address saved'),
+      );
+
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      debugPrint('Save address error: $e');
+
+      if (!mounted) return;
+
+      setState(() => _saving = false);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(_snackBar(AddressService.messageFor(e)));
     }
   }
 
@@ -112,9 +179,9 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
     enabledBorder: _border(fieldBorder),
     border: _border(fieldBorder),
     focusedBorder: _border(green, width: 1.8),
-    errorBorder: _border(Colors.red.shade400),
-    focusedErrorBorder: _border(Colors.red.shade400, width: 1.8),
-    errorStyle: GoogleFonts.poppins(fontSize: 11),
+    errorBorder: _border(orangeText),
+    focusedErrorBorder: _border(orangeText, width: 1.8),
+    errorStyle: GoogleFonts.poppins(fontSize: 11, color: orangeText),
   );
 
   Widget _field({
@@ -124,6 +191,7 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
     String? Function(String?)? validator,
     TextInputType? keyboardType,
     TextCapitalization capitalization = TextCapitalization.none,
+    TextInputAction action = TextInputAction.next,
     int? maxLength,
     List<TextInputFormatter>? formatters,
   }) {
@@ -131,6 +199,7 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
       controller: controller,
       keyboardType: keyboardType,
       textCapitalization: capitalization,
+      textInputAction: action,
       maxLength: maxLength,
       inputFormatters: formatters,
       validator: validator,
@@ -143,8 +212,28 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
     );
   }
 
-  String? _required(String? v) =>
-      (v == null || v.trim().isEmpty) ? 'Required' : null;
+  // ----------------------------------------------------------
+  // VALIDATORS
+  // ----------------------------------------------------------
+
+  String? _required(String? v, String what) =>
+      (v == null || v.trim().isEmpty) ? 'Please enter $what' : null;
+
+  String? _minTwo(String? v, String what) {
+    final String? empty = _required(v, what);
+    if (empty != null) return empty;
+    return v!.trim().length < 2 ? 'Enter a valid $what' : null;
+  }
+
+  String? _phoneValidator(String? v) =>
+      RegExp(r'^[6-9]\d{9}$').hasMatch(v?.trim() ?? '')
+          ? null
+          : 'Enter a valid 10-digit mobile number';
+
+  String? _pinValidator(String? v) =>
+      RegExp(r'^[1-9]\d{5}$').hasMatch(v?.trim() ?? '')
+          ? null
+          : 'Enter a valid 6-digit PIN code';
 
   // ----------------------------------------------------------
   // BUILD
@@ -152,7 +241,7 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
 
   @override
   Widget build(BuildContext context) {
-    final editing = widget.address != null;
+    final bool editing = widget.address != null;
 
     return Scaffold(
       backgroundColor: background,
@@ -169,6 +258,7 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Form(
                   key: _formKey,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -312,10 +402,10 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionTitle('Save address as'),
+        _sectionTitle('Address type'),
         Row(
           children: options.entries.map((e) {
-            final selected = _label == e.key;
+            final bool selected = _label == e.key;
             return Padding(
               padding: const EdgeInsets.only(right: 10),
               child: GestureDetector(
@@ -369,19 +459,17 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
           label: 'Full name',
           icon: Icons.person_outline_rounded,
           capitalization: TextCapitalization.words,
-          validator: _required,
+          validator: (v) => _minTwo(v, 'your full name'),
         ),
         const SizedBox(height: 14),
         _field(
           controller: _phone,
-          label: 'Phone number',
+          label: 'Mobile number',
           icon: Icons.phone_outlined,
           keyboardType: TextInputType.phone,
           maxLength: 10,
           formatters: [FilteringTextInputFormatter.digitsOnly],
-          validator: (v) => RegExp(r'^[6-9]\d{9}$').hasMatch(v?.trim() ?? '')
-              ? null
-              : 'Enter a valid 10-digit number',
+          validator: _phoneValidator,
         ),
       ],
     );
@@ -394,25 +482,37 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
         _sectionTitle('Address'),
         _field(
           controller: _line1,
-          label: 'House no., building, street',
+          label: 'House / Flat no., building',
           icon: Icons.home_outlined,
-          validator: _required,
+          capitalization: TextCapitalization.sentences,
+          validator: (v) => _required(v, 'your house or flat number'),
         ),
         const SizedBox(height: 14),
         _field(
           controller: _line2,
-          label: 'Landmark / area (optional)',
+          label: 'Street / Area',
+          icon: Icons.signpost_outlined,
+          capitalization: TextCapitalization.sentences,
+          validator: (v) => _required(v, 'your street or area'),
+        ),
+        const SizedBox(height: 14),
+        _field(
+          controller: _landmark,
+          label: 'Landmark (optional)',
           icon: Icons.flag_outlined,
+          capitalization: TextCapitalization.sentences,
         ),
         const SizedBox(height: 14),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: _field(
                 controller: _city,
                 label: 'City',
                 icon: Icons.location_city_outlined,
-                validator: _required,
+                capitalization: TextCapitalization.words,
+                validator: (v) => _minTwo(v, 'city'),
               ),
             ),
             const SizedBox(width: 12),
@@ -421,7 +521,8 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
                 controller: _state,
                 label: 'State',
                 icon: Icons.map_outlined,
-                validator: _required,
+                capitalization: TextCapitalization.words,
+                validator: (v) => _minTwo(v, 'state'),
               ),
             ),
           ],
@@ -429,20 +530,28 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
         const SizedBox(height: 14),
         _field(
           controller: _pin,
-          label: 'Pincode',
+          label: 'PIN code',
           icon: Icons.pin_drop_outlined,
           keyboardType: TextInputType.number,
+          action: TextInputAction.done,
           maxLength: 6,
           formatters: [FilteringTextInputFormatter.digitsOnly],
-          validator: (v) => RegExp(r'^\d{6}$').hasMatch(v?.trim() ?? '')
-              ? null
-              : 'Enter a valid 6-digit pincode',
+          validator: _pinValidator,
         ),
       ],
     );
   }
 
   Widget _buildDefaultSwitch() {
+    final bool locked = _lockedOn;
+
+    String subtitle = 'Use this for all new orders';
+    if (_isFirst) {
+      subtitle = 'Your first address is saved as default';
+    } else if (locked) {
+      subtitle = 'To change it, make another address the default';
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
@@ -466,7 +575,7 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
                   ),
                 ),
                 Text(
-                  'Use this for all new orders',
+                  subtitle,
                   style: GoogleFonts.poppins(
                     fontSize: 11,
                     color: Colors.grey.shade600,
@@ -476,16 +585,15 @@ class _AddEditAddressPageState extends State<AddEditAddressPage> {
             ),
           ),
           Switch(
-            value: _isDefault,
-            onChanged: (v) => setState(() => _isDefault = v),
+            value: locked ? true : _isDefault,
+            onChanged: locked ? null : (v) => setState(() => _isDefault = v),
             thumbColor: const WidgetStatePropertyAll(Colors.white),
             trackColor: WidgetStateProperty.resolveWith(
                   (states) => states.contains(WidgetState.selected)
                   ? green
                   : Colors.grey.shade400,
             ),
-            trackOutlineColor:
-            const WidgetStatePropertyAll(Colors.transparent),
+            trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
           ),
         ],
       ),
