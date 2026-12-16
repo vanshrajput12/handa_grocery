@@ -203,10 +203,7 @@ class _HomePageState extends State<HomePage> {
                       ],
                     ),
                   ),
-                  _circleButton(
-                    icon: Icons.shopping_cart_outlined,
-                    onTap: _openCart,
-                  ),
+
                   const SizedBox(width: 10),
                   _circleButton(
                     icon: Icons.notifications_none_rounded,

@@ -18,8 +18,8 @@ class BottomNav extends StatefulWidget {
 class _BottomNavState extends State<BottomNav> {
   static const int homeTab = 0;
   static const int cartTab = 1;
-  static const int ordersTab = 2;
-  static const int wishlistTab = 3;
+  static const int wishlistTab = 2;
+  static const int ordersTab = 3;
   static const int profileTab = 4;
 
   // Tabs anyone can open. All other tabs require login.
@@ -32,11 +32,14 @@ class _BottomNavState extends State<BottomNav> {
       case homeTab:
         return HomePage(onOpenCart: () => _onTap(cartTab));
       case cartTab:
-        return CartScreen();
-      case ordersTab:
-        return const OrderHistoryScreen();
+        return CartScreen(
+          embedded: true,
+          onContinueShopping: () => _onTap(homeTab),
+        );
       case wishlistTab:
         return WishlistPage();
+      case ordersTab:
+        return const OrderHistoryScreen();
       case profileTab:
         return const ProfilePage();
       default:
@@ -81,28 +84,29 @@ class _BottomNavState extends State<BottomNav> {
           indicatorColor: Colors.black,
           unselectedItemColor: Colors.grey,
           onTap: _onTap,
+          // The order here must match the tab numbers above.
           items: [
-            // Home
+            // 0 - Home
             CrystalNavigationBarItem(
               icon: Icons.home,
               selectedColor: Colors.black,
             ),
-            // Cart
+            // 1 - Cart
             CrystalNavigationBarItem(
               icon: Icons.shopping_cart,
               selectedColor: Colors.black,
             ),
-            // Orders (different icon from Cart)
-            CrystalNavigationBarItem(
-              icon: Icons.receipt_long,
-              selectedColor: Colors.black,
-            ),
-            // Wishlist
+            // 2 - Wishlist
             CrystalNavigationBarItem(
               icon: Icons.favorite,
               selectedColor: Colors.black,
             ),
-            // Profile
+            // 3 - Orders (different icon from Cart)
+            CrystalNavigationBarItem(
+              icon: Icons.receipt_long,
+              selectedColor: Colors.black,
+            ),
+            // 4 - Profile
             CrystalNavigationBarItem(
               icon: Icons.person,
               selectedColor: Colors.black,

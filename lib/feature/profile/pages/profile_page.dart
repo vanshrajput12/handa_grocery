@@ -277,7 +277,6 @@ class ProfilePage extends StatelessWidget {
                     ),
 
                     const SizedBox(height: 14),
-
                     // EDIT PROFILE
                     SizedBox(
                       height: 40,
