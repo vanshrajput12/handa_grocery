@@ -8,11 +8,17 @@ import 'edit_address_page.dart';
 // App green (kept here in case other files import kPrimary)
 const Color kPrimary = Color(0xFF248A52);
 
-class AddressListPage extends StatelessWidget {
+class AddressListPage extends StatefulWidget {
   /// true when opened from Checkout: tapping a card returns it via Navigator.pop
   final bool selectMode;
+
   const AddressListPage({super.key, this.selectMode = false});
 
+  @override
+  State<AddressListPage> createState() => _AddressListPageState();
+}
+
+class _AddressListPageState extends State<AddressListPage> {
   // Same palette as the Handa Grocery home / profile screens
   static const deepGreen = Color(0xFF14573A);
   static const green = Color(0xFF248A52);
@@ -20,16 +26,42 @@ class AddressListPage extends StatelessWidget {
   static const background = Color(0xFFF7F9F6);
   static const fieldBorder = Color(0xFFE3ECE5);
   static const lightGreen = Color(0xFFE8F3EC);
+  static const orangeText = Color(0xFFC25E00);
+
+  late Stream<List<AddressModel>> _stream;
+
+  @override
+  void initState() {
+    super.initState();
+    _stream = AddressService.stream();
+  }
 
   // ----------------------------------------------------------
   // ACTIONS
   // ----------------------------------------------------------
 
-  Future<void> _confirmDelete(BuildContext context, AddressModel a) async {
-    final ok = await showDialog<bool>(
+  void _snack(String message) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+        backgroundColor: green,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(15),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(AddressModel a) async {
+    final bool? ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Text(
           'Delete address?',
@@ -63,17 +95,36 @@ class AddressListPage extends StatelessWidget {
               'Delete',
               style: GoogleFonts.poppins(
                 fontWeight: FontWeight.w600,
-                color: Colors.red.shade400,
+                color: orangeText,
               ),
             ),
           ),
         ],
       ),
     );
-    if (ok == true) await AddressService.delete(a);
+
+    if (ok != true) return;
+
+    try {
+      await AddressService.delete(a);
+      if (mounted) _snack('Address deleted');
+    } catch (e) {
+      debugPrint('Delete address error: $e');
+      if (mounted) _snack(AddressService.messageFor(e));
+    }
   }
 
-  void _openForm(BuildContext context, [AddressModel? a]) {
+  Future<void> _setDefault(AddressModel a) async {
+    try {
+      await AddressService.setDefault(a.id);
+      if (mounted) _snack('Default address updated');
+    } catch (e) {
+      debugPrint('Set default error: $e');
+      if (mounted) _snack(AddressService.messageFor(e));
+    }
+  }
+
+  void _openForm([AddressModel? a]) {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => AddEditAddressPage(address: a)),
@@ -96,26 +147,32 @@ class AddressListPage extends StatelessWidget {
       backgroundColor: background,
       body: Column(
         children: [
-          _buildHeader(context),
+          _buildHeader(),
           Expanded(
             child: StreamBuilder<List<AddressModel>>(
-              stream: AddressService.stream(),
+              stream: _stream,
               builder: (context, snap) {
                 if (snap.hasError) {
+                  debugPrint('Address list error: ${snap.error}');
                   return _message(
-                    icon: Icons.error_outline_rounded,
-                    title: 'Something went wrong',
-                    subtitle: '${snap.error}',
-                    iconColor: Colors.red.shade400,
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Unable to load addresses',
+                    subtitle: AddressService.messageFor(snap.error!),
+                    iconColor: Colors.grey.shade500,
+                    onRetry: () => setState(() {
+                      _stream = AddressService.stream();
+                    }),
                   );
                 }
+
                 if (!snap.hasData) {
                   return const Center(
                     child: CircularProgressIndicator(color: green),
                   );
                 }
 
-                final list = snap.data!;
+                final List<AddressModel> list = snap.data!;
+
                 if (list.isEmpty) {
                   return _message(
                     icon: Icons.location_off_outlined,
@@ -128,14 +185,14 @@ class AddressListPage extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
                   itemCount: list.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 14),
-                  itemBuilder: (context, i) => _addressCard(context, list[i]),
+                  itemBuilder: (context, i) => _addressCard(list[i]),
                 );
               },
             ),
           ),
         ],
       ),
-      bottomNavigationBar: _buildAddButton(context),
+      bottomNavigationBar: _buildAddButton(),
     );
   }
 
@@ -143,7 +200,7 @@ class AddressListPage extends StatelessWidget {
   // HEADER
   // ----------------------------------------------------------
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader() {
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
@@ -186,7 +243,7 @@ class AddressListPage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      selectMode ? 'Select Address' : 'Delivery Address',
+                      widget.selectMode ? 'Select Address' : 'Manage Addresses',
                       style: GoogleFonts.poppins(
                         fontSize: 21,
                         fontWeight: FontWeight.w700,
@@ -194,9 +251,9 @@ class AddressListPage extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      selectMode
+                      widget.selectMode
                           ? 'Tap an address to deliver here'
-                          : 'Manage your delivery addresses',
+                          : 'Add, edit or remove your delivery addresses',
                       style: GoogleFonts.poppins(
                         fontSize: 12,
                         color: Colors.white70,
@@ -216,12 +273,12 @@ class AddressListPage extends StatelessWidget {
   // ADDRESS CARD
   // ----------------------------------------------------------
 
-  Widget _addressCard(BuildContext context, AddressModel a) {
+  Widget _addressCard(AddressModel a) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
-        onTap: selectMode ? () => Navigator.pop(context, a) : null,
+        onTap: widget.selectMode ? () => Navigator.pop(context, a) : null,
         child: Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -317,9 +374,9 @@ class AddressListPage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 onSelected: (v) {
-                  if (v == 'edit') _openForm(context, a);
-                  if (v == 'default') AddressService.setDefault(a.id);
-                  if (v == 'delete') _confirmDelete(context, a);
+                  if (v == 'edit') _openForm(a);
+                  if (v == 'default') _setDefault(a);
+                  if (v == 'delete') _confirmDelete(a);
                 },
                 itemBuilder: (_) => [
                   _menuItem('edit', 'Edit', Icons.edit_outlined, green),
@@ -334,7 +391,7 @@ class AddressListPage extends StatelessWidget {
                     'delete',
                     'Delete',
                     Icons.delete_outline_rounded,
-                    Colors.red.shade400,
+                    orangeText,
                   ),
                 ],
               ),
@@ -379,6 +436,7 @@ class AddressListPage extends StatelessWidget {
     required String title,
     required String subtitle,
     Color iconColor = green,
+    VoidCallback? onRetry,
   }) {
     return Center(
       child: Padding(
@@ -400,6 +458,7 @@ class AddressListPage extends StatelessWidget {
             const SizedBox(height: 18),
             Text(
               title,
+              textAlign: TextAlign.center,
               style: GoogleFonts.poppins(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
@@ -415,6 +474,27 @@ class AddressListPage extends StatelessWidget {
                 color: Colors.grey.shade600,
               ),
             ),
+            if (onRetry != null) ...[
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: onRetry,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: green,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: Text(
+                  'Try Again',
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -425,7 +505,7 @@ class AddressListPage extends StatelessWidget {
   // ADD BUTTON
   // ----------------------------------------------------------
 
-  Widget _buildAddButton(BuildContext context) {
+  Widget _buildAddButton() {
     return Container(
       color: background,
       child: SafeArea(
@@ -446,7 +526,7 @@ class AddressListPage extends StatelessWidget {
                 ],
               ),
               child: ElevatedButton.icon(
-                onPressed: () => _openForm(context),
+                onPressed: () => _openForm(),
                 icon: const Icon(Icons.add_rounded, color: Colors.white),
                 label: Text(
                   'Add new address',
