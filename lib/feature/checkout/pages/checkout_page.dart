@@ -1155,7 +1155,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final String orderId = await orderService.placeOrder(
         name: a.fullName,
         phone: a.phone,
-        address: a.line2.isNotEmpty ? '${a.line1}, ${a.line2}' : a.line1,
+        // House, street and "Near landmark" in one line
+        address: a.streetAddress,
         city: a.city,
         state: a.state,
         pincode: a.pincode,
