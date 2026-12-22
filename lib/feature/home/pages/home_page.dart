@@ -1,17 +1,19 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/core/widgets/homepage_productCard_helper.dart';
 import 'package:handa_grocery/feature/home/model/CardItem_model.dart';
 import 'package:handa_grocery/feature/cart/pages/cart_page.dart';
 import 'package:handa_grocery/feature/home/pages/see_all_item_screen.dart';
+import 'package:handa_grocery/services/notification_service.dart';
 import 'package:handa_grocery/services/product_service.dart';
+import '../../notification/pages/notification_page.dart';
 
 class HomePage extends StatefulWidget {
   /// Called when the cart icon in the header is tapped. The bottom navigation
   /// passes a function that switches to its Cart tab. When null, the Cart
   /// screen is opened as a separate page instead.
   final VoidCallback? onOpenCart;
-
   const HomePage({super.key, this.onOpenCart});
 
   @override
@@ -27,6 +29,7 @@ class _HomePageState extends State<HomePage> {
   static const darkText = Color(0xFF25352A);
 
   late final Stream<List<String>> _categoriesStream;
+  late final Stream<int> _unreadStream;
 
   String? _selectedCategory;
   String? _streamCategory;
@@ -36,6 +39,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _categoriesStream = productService.streamCategories();
+    _unreadStream = NotificationService.instance.unreadCount();
   }
 
   /// Creates the product stream only when the selected category changes.
@@ -57,6 +61,21 @@ class _HomePageState extends State<HomePage> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => CartScreen()),
+    );
+  }
+
+  void _openNotifications() {
+    if (FirebaseAuth.instance.currentUser == null) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please login to continue.')),
+      );
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const NotificationsPage()),
     );
   }
 
@@ -91,7 +110,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildBody(
-      AsyncSnapshot<List<String>> catSnapshot, List<String> categories) {
+    AsyncSnapshot<List<String>> catSnapshot,
+    List<String> categories,
+  ) {
     if (catSnapshot.connectionState == ConnectionState.waiting) {
       return _messageSliver(loading: true);
     }
@@ -109,7 +130,10 @@ class _HomePageState extends State<HomePage> {
           return _messageSliver(loading: true);
         }
         if (snapshot.hasError) {
-          return _messageSliver(text: "Error: ${snapshot.error}", isError: true);
+          return _messageSliver(
+            text: "Error: ${snapshot.error}",
+            isError: true,
+          );
         }
 
         final products = snapshot.data ?? [];
@@ -121,7 +145,7 @@ class _HomePageState extends State<HomePage> {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
           sliver: SliverGrid(
             delegate: SliverChildBuilderDelegate(
-                  (context, index) =>
+              (context, index) =>
                   HomePageCardItem(cardItemModel: products[index]),
               childCount: products.length,
             ),
@@ -137,8 +161,11 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _messageSliver(
-      {String? text, bool loading = false, bool isError = false}) {
+  Widget _messageSliver({
+    String? text,
+    bool loading = false,
+    bool isError = false,
+  }) {
     return SliverToBoxAdapter(
       child: Center(
         child: Padding(
@@ -146,13 +173,13 @@ class _HomePageState extends State<HomePage> {
           child: loading
               ? const CircularProgressIndicator(color: green)
               : Text(
-            text ?? "",
-            textAlign: TextAlign.center,
-            style: GoogleFonts.poppins(
-              fontSize: 14,
-              color: isError ? Colors.red : Colors.grey.shade600,
-            ),
-          ),
+                  text ?? "",
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    color: isError ? Colors.red : Colors.grey.shade600,
+                  ),
+                ),
         ),
       ),
     );
@@ -203,11 +230,20 @@ class _HomePageState extends State<HomePage> {
                       ],
                     ),
                   ),
-
-                  const SizedBox(width: 10),
                   _circleButton(
-                    icon: Icons.notifications_none_rounded,
-                    onTap: () {},
+                    icon: Icons.shopping_cart_outlined,
+                    onTap: _openCart,
+                  ),
+                  const SizedBox(width: 10),
+                  StreamBuilder<int>(
+                    stream: _unreadStream,
+                    builder: (context, snapshot) {
+                      return _circleButton(
+                        icon: Icons.notifications_none_rounded,
+                        badge: snapshot.data ?? 0,
+                        onTap: _openNotifications,
+                      );
+                    },
                   ),
                 ],
               ),
@@ -265,19 +301,51 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _circleButton({required IconData icon, required VoidCallback onTap}) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.16),
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          height: 44,
-          width: 44,
-          child: Icon(icon, color: Colors.white, size: 22),
+  Widget _circleButton({
+    required IconData icon,
+    required VoidCallback onTap,
+    int badge = 0,
+  }) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Material(
+          color: Colors.white.withValues(alpha: 0.16),
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(
+              height: 44,
+              width: 44,
+              child: Icon(icon, color: Colors.white, size: 22),
+            ),
+          ),
         ),
-      ),
+        if (badge > 0)
+          Positioned(
+            top: -2,
+            right: -2,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: orange,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: deepGreen, width: 1.5),
+              ),
+              child: Text(
+                badge >= 10 ? '9+' : '$badge',
+                style: GoogleFonts.poppins(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 

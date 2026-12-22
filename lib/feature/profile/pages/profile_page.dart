@@ -5,10 +5,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/feature/home/model/CardItem_model.dart';
 import 'package:handa_grocery/feature/orders/pages/order_history_screen.dart';
 import 'package:handa_grocery/feature/payments/pages/payment_methods_page.dart';
+import 'package:handa_grocery/services/notification_service.dart';
 import 'package:handa_grocery/services/order_service.dart';
 import 'package:handa_grocery/services/wishlist_service.dart';
 import '../../auth/pages/auth_view.dart';
 import '../../address/pages/address_list_page.dart';
+import '../../notification/pages/notification_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -110,9 +112,12 @@ class ProfilePage extends StatelessWidget {
                           icon: Icons.notifications_none_rounded,
                           title: "Notifications",
                           subtitle: "Manage notification settings",
-                          onTap: () {
-                            // Notifications
-                          },
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const NotificationsPage(),
+                            ),
+                          ),
                         ),
                         _menuTile(
                           icon: Icons.language_rounded,
@@ -215,9 +220,7 @@ class ProfilePage extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 62),
                 child: Column(
                   children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                    ),
+                    Align(alignment: Alignment.centerLeft),
                     const SizedBox(height: 16),
 
                     // AVATAR + NAME + EMAIL (live from Firestore)
@@ -225,9 +228,9 @@ class ProfilePage extends StatelessWidget {
                       stream: currentUser == null
                           ? null
                           : FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(currentUser.uid)
-                          .snapshots(),
+                                .collection('users')
+                                .doc(currentUser.uid)
+                                .snapshots(),
                       builder: (context, snapshot) {
                         String name = currentUser?.displayName ?? "User";
                         String email = currentUser?.email ?? "No email";
@@ -251,8 +254,9 @@ class ProfilePage extends StatelessWidget {
                           }
                         }
 
-                        final String initial =
-                        name.trim().isEmpty ? "U" : name.trim()[0].toUpperCase();
+                        final String initial = name.trim().isEmpty
+                            ? "U"
+                            : name.trim()[0].toUpperCase();
 
                         return Column(
                           children: [
@@ -277,6 +281,7 @@ class ProfilePage extends StatelessWidget {
                     ),
 
                     const SizedBox(height: 14),
+
                     // EDIT PROFILE
                     SizedBox(
                       height: 40,
@@ -683,10 +688,7 @@ class ProfilePage extends StatelessWidget {
                     color: Colors.red.shade50,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(
-                    Icons.logout_rounded,
-                    color: Colors.red.shade600,
-                  ),
+                  child: Icon(Icons.logout_rounded, color: Colors.red.shade600),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -753,6 +755,10 @@ class ProfilePage extends StatelessWidget {
                 try {
                   Navigator.pop(dialogContext);
 
+                  // Stop notifications for this account on this phone.
+                  // Must run while the customer is still logged in.
+                  await NotificationService.instance.unregisterDevice();
+
                   await FirebaseAuth.instance.signOut();
 
                   if (!context.mounted) return;
@@ -760,7 +766,7 @@ class ProfilePage extends StatelessWidget {
                   Navigator.pushAndRemoveUntil(
                     context,
                     MaterialPageRoute(builder: (context) => const AuthPage()),
-                        (route) => false,
+                    (route) => false,
                   );
                 } catch (e) {
                   if (!context.mounted) return;
