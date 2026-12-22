@@ -7,6 +7,7 @@ import 'package:handa_grocery/feature/home/pages/home_page.dart';
 import 'package:handa_grocery/feature/orders/pages/order_history_screen.dart';
 import 'package:handa_grocery/feature/profile/pages/profile_page.dart';
 import 'package:handa_grocery/feature/wishlist/pages/wishlist_page.dart';
+import 'package:handa_grocery/services/notification_service.dart';
 
 class BottomNav extends StatefulWidget {
   const BottomNav({super.key});
@@ -26,6 +27,17 @@ class _BottomNavState extends State<BottomNav> {
   static const Set<int> _openTabs = {homeTab, cartTab};
 
   int currentIndex = homeTab;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // If the app was opened by tapping a push notification, open that order
+    // now that the home screen is on screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      NotificationService.instance.openPendingIfAny();
+    });
+  }
 
   Widget _getPage() {
     switch (currentIndex) {
