@@ -3,6 +3,9 @@
     <!-- Needed in release builds so Firebase / network calls work -->
     <uses-permission android:name="android.permission.INTERNET"/>
 
+    <!-- Android 13+: lets the app show notifications (asked at runtime) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
     <application
         android:label="handa_grocery"
         android:name="${applicationName}"

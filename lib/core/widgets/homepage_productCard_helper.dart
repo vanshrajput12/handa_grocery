@@ -41,24 +41,25 @@ class HomePageCardItem extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Product Image
+
             Expanded(
               flex: 6,
               child: Padding(
                 padding: const EdgeInsets.all(10),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(17),
-                  child: Container(
-                    width: double.infinity,
-                    color: const Color(0xFFF6FAF4),
-                    padding: const EdgeInsets.all(6),
-                    child: ProductImage(path: cardItemModel.image, fit: BoxFit.cover),
-
-
+                  child: ColoredBox(
+                    color: Colors.white,
+                    child: SizedBox.expand(
+                      child: ProductImage(
+                        path: cardItemModel.image,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-
             // Product Information
             Expanded(
               flex: 4,
