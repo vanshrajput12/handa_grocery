@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/feature/products/pages/productDetail_page.dart';
 import 'Widgets.dart';
+import 'unit_box.dart';
 import '../../feature/home/model/CardItem_model.dart';
 import '../../services/cart_service.dart';
 
@@ -45,17 +46,32 @@ class HomePageCardItem extends StatelessWidget {
               flex: 6,
               child: Padding(
                 padding: const EdgeInsets.all(10),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(17),
-                  child: ColoredBox(
-                    color: Colors.white,
-                    child: SizedBox.expand(
-                      child: ProductImage(
-                        path: cardItemModel.image,
-                        fit: BoxFit.contain,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(17),
+                        child: ColoredBox(
+                          color: Colors.white,
+                          child: ProductImage(
+                            path: cardItemModel.image,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    // Pack size, e.g. 500 g
+                    if (cardItemModel.unit.isNotEmpty)
+                      Positioned(
+                        left: 4,
+                        right: 4,
+                        bottom: 4,
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: UnitBox(cardItemModel.unit),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
