@@ -41,7 +41,6 @@ class HomePageCardItem extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Product Image
-
             Expanded(
               flex: 6,
               child: Padding(
@@ -118,8 +117,9 @@ class HomePageCardItem extends StatelessWidget {
                                 cardItemModel,
                                 quantity: 1,
                               );
-                              ScaffoldMessenger.of(context)
-                                  .hideCurrentSnackBar();
+                              ScaffoldMessenger.of(
+                                context,
+                              ).hideCurrentSnackBar();
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(

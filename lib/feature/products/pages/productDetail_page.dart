@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/feature/home/model/CardItem_model.dart';
 import '../../../core/widgets/Widgets.dart';
+import '../../../core/widgets/unit_box.dart';
 import '../../../services/cart_service.dart';
 import '../../../services/wishlist_service.dart';
 
@@ -250,7 +251,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
                               const SizedBox(height: 18),
 
-                              // PRICE
+                              // PRICE + PACK SIZE
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
@@ -263,13 +264,18 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 7),
-                                    child: Text(
-                                      'per item',
-                                      style: GoogleFonts.poppins(
-                                        fontSize: 12,
-                                        color: Colors.grey.shade600,
+                                  Flexible(
+                                    child: Padding(
+                                      padding:
+                                      const EdgeInsets.only(bottom: 7),
+                                      child: product.unit.isNotEmpty
+                                          ? UnitBox(product.unit)
+                                          : Text(
+                                        'per item',
+                                        style: GoogleFonts.poppins(
+                                          fontSize: 12,
+                                          color: Colors.grey.shade600,
+                                        ),
                                       ),
                                     ),
                                   ),

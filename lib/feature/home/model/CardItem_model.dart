@@ -17,6 +17,9 @@ class CardItemModel {
     this.data = const {},
   });
 
+  /// Pack size set in the admin app, e.g. "500 g". Empty if not set.
+  String get unit => (data['unit'] ?? '').toString().trim();
+
   /// Works for both number prices (20) and text prices ("150/kg").
   /// Adds the ₹ sign when it is missing.
   static String _price(dynamic v) {

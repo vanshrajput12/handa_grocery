@@ -63,6 +63,7 @@ class OrderService {
     cartService.items.map((item) {
       return {
         'productName': item.product.text,
+        'unit': item.product.unit,
         'price': item.unitPrice,
         'quantity': item.quantity,
         'totalPrice': item.totalPrice,
