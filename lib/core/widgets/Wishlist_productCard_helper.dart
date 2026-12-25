@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/services/wishlist_service.dart';
 
 import 'Widgets.dart';
+import 'unit_box.dart';
 import '../../feature/home/model/CardItem_model.dart';
 import '../../feature/products/pages/productDetail_page.dart';
 
@@ -74,6 +75,18 @@ class _WishlistProductCardHelperState extends State<WishlistProductCardHelper> {
                     ),
                   ),
 
+                  // PACK SIZE
+                  if (product.unit.isNotEmpty)
+                    Positioned(
+                      left: 14,
+                      right: 14,
+                      bottom: 14,
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: UnitBox(product.unit),
+                      ),
+                    ),
+
                   // REMOVE FROM WISHLIST
                   Positioned(
                     top: 15,
@@ -106,30 +119,41 @@ class _WishlistProductCardHelperState extends State<WishlistProductCardHelper> {
 
             // PRODUCT INFORMATION
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     product.text,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.poppins(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                       color: darkText,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 2),
+                  Text(
+                    product.description,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.poppins(
+                      fontSize: 10,
+                      height: 1.3,
+                      color: const Color(0xFF89958B),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   Text(
                     _cleanPrice(product.price),
                     style: GoogleFonts.poppins(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                       color: green,
                     ),
                   ),
-                  const SizedBox(height: 7),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       const Icon(

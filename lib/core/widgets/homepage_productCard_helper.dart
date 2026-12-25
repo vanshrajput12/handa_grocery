@@ -43,7 +43,7 @@ class HomePageCardItem extends StatelessWidget {
           children: [
             // Product Image
             Expanded(
-              flex: 6,
+              flex: 11,
               child: Padding(
                 padding: const EdgeInsets.all(10),
                 child: Stack(
@@ -77,7 +77,7 @@ class HomePageCardItem extends StatelessWidget {
             ),
             // Product Information
             Expanded(
-              flex: 4,
+              flex: 9,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(13, 0, 13, 12),
                 child: Column(
@@ -96,10 +96,11 @@ class HomePageCardItem extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       cardItemModel.description,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.poppins(
                         fontSize: 10,
+                        height: 1.3,
                         color: const Color(0xFF89958B),
                       ),
                     ),
