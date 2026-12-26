@@ -1,7 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:handa_grocery/feature/cart/model/cart_item_model.dart';
+import 'package:handa_grocery/feature/home/model/CardItem_model.dart';
 
-import '../services/cart_service.dart';
+import 'cart_service.dart';
+import 'product_service.dart';
+import 'stock_exceptions.dart';
+
+// Lets other files use StockException through this file.
+export 'stock_exceptions.dart';
 
 /// Thrown when an order cannot be cancelled. The message is safe to show.
 class OrderCancelException implements Exception {
@@ -13,9 +20,26 @@ class OrderCancelException implements Exception {
   String toString() => message;
 }
 
+/// A cart line together with the product document it refers to.
+class _StockLine {
+  const _StockLine(this.item, this.reference);
+
+  final CartItemModel item;
+  final DocumentReference<Map<String, dynamic>> reference;
+}
+
+/// A stock deduction decided inside the transaction.
+class _Deduction {
+  const _Deduction(this.reference, this.newStock);
+
+  final DocumentReference<Map<String, dynamic>> reference;
+  final int newStock;
+}
+
 class OrderService {
   final FirebaseFirestore _firestore;
   final FirebaseAuth _auth;
+  final ProductService _products = ProductService();
 
   OrderService({
     FirebaseFirestore? firestore,
@@ -23,8 +47,20 @@ class OrderService {
   })  : _firestore = firestore ?? FirebaseFirestore.instance,
         _auth = auth ?? FirebaseAuth.instance;
 
+  /// Firestore security rules allow 20 document lookups per write, and each
+  /// product in an order uses one. Larger carts must be split.
+  static const int maxProductsPerOrder = 20;
+
   // ============================================================
   // PLACE ORDER
+  //
+  // One all-or-nothing transaction:
+  //   1. re-read every product in the cart
+  //   2. check the stock
+  //   3. deduct the quantities
+  //   4. create the order
+  // If anything is short, nothing is saved and a StockException tells the
+  // customer what to fix. The cart is corrected automatically.
   // ============================================================
 
   Future<String> placeOrder({
@@ -48,9 +84,19 @@ class OrderService {
     }
 
     final CartService cartService = CartService();
+    final List<CartItemModel> cartItems = List<CartItemModel>.from(
+      cartService.items,
+    );
 
-    if (cartService.items.isEmpty) {
+    if (cartItems.isEmpty) {
       throw Exception("Your cart is empty");
+    }
+
+    if (cartItems.length > maxProductsPerOrder) {
+      throw const StockException(
+        'Your cart has more than 20 different products. '
+            'Please place the order in two parts.',
+      );
     }
 
     final orderReference = _firestore
@@ -59,11 +105,36 @@ class OrderService {
         .collection('orders')
         .doc();
 
-    final List<Map<String, dynamic>> items =
-    cartService.items.map((item) {
+    // Find the product document of every cart line (outside the transaction).
+    final List<_StockLine> lines = [];
+    final List<StockIssue> missing = [];
+
+    for (final CartItemModel item in cartItems) {
+      final DocumentReference<Map<String, dynamic>>? reference =
+      await _products.resolveReference(item.product);
+
+      if (reference == null) {
+        missing.add(
+          StockIssue(
+            name: item.product.text,
+            requested: item.quantity,
+            available: 0,
+            removed: true,
+          ),
+        );
+      } else {
+        lines.add(_StockLine(item, reference));
+      }
+    }
+
+    if (missing.isNotEmpty) {
+      _syncCart(cartService, missing);
+      throw StockException.fromIssues(missing);
+    }
+
+    final List<Map<String, dynamic>> items = cartItems.map((item) {
       return {
         'productName': item.product.text,
-        'unit': item.product.unit,
         'price': item.unitPrice,
         'quantity': item.quantity,
         'totalPrice': item.totalPrice,
@@ -75,7 +146,7 @@ class OrderService {
     final double itemsTotal = cartService.totalAmount.toDouble();
     final double grandTotal = itemsTotal + deliveryCharge;
 
-    final Map<String, dynamic> orderData = {
+    final Map<String, dynamic> baseOrder = {
       'orderId': orderReference.id,
 
       'userId': user.uid,
@@ -115,9 +186,100 @@ class OrderService {
       'updatedAt': FieldValue.serverTimestamp(),
     };
 
-    await orderReference.set(orderData);
+    List<StockIssue> issues = [];
+
+    await _firestore.runTransaction((transaction) async {
+      // A retry starts from a clean list.
+      issues = [];
+
+      // All reads first, then all writes.
+      final List<DocumentSnapshot<Map<String, dynamic>>> snapshots = [];
+      for (final _StockLine line in lines) {
+        snapshots.add(await transaction.get(line.reference));
+      }
+
+      final Map<String, int> stockLines = {};
+      final List<_Deduction> deductions = [];
+
+      for (int i = 0; i < lines.length; i++) {
+        final DocumentSnapshot<Map<String, dynamic>> snapshot = snapshots[i];
+        final _StockLine line = lines[i];
+        final int wanted = line.item.quantity;
+        final String productName = line.item.product.text;
+
+        if (!snapshot.exists) {
+          issues.add(
+            StockIssue(
+              name: productName,
+              requested: wanted,
+              available: 0,
+              removed: true,
+            ),
+          );
+          continue;
+        }
+
+        final CardItemModel product = CardItemModel.fromFirestore(snapshot);
+
+        if (!product.inStock) {
+          issues.add(
+            StockIssue(name: productName, requested: wanted, available: 0),
+          );
+          continue;
+        }
+
+        final int? stock = product.stockQuantity;
+
+        // Stock is not tracked for this product: nothing to deduct.
+        if (stock == null) continue;
+
+        if (stock < wanted) {
+          issues.add(
+            StockIssue(name: productName, requested: wanted, available: stock),
+          );
+          continue;
+        }
+
+        stockLines['${line.reference.parent.id}__${line.reference.id}'] =
+            wanted;
+        deductions.add(_Deduction(line.reference, stock - wanted));
+      }
+
+      // Anything short: save nothing.
+      if (issues.isNotEmpty) return;
+
+      for (final _Deduction deduction in deductions) {
+        transaction.update(deduction.reference, {
+          'stockQuantity': deduction.newStock,
+          'isAvailable': deduction.newStock > 0,
+          'updatedAt': FieldValue.serverTimestamp(),
+          'lastOrderId': orderReference.id,
+        });
+      }
+
+      transaction.set(orderReference, {
+        ...baseOrder,
+        'stockLines': stockLines,
+      });
+    });
+
+    if (issues.isNotEmpty) {
+      _syncCart(cartService, issues);
+      throw StockException.fromIssues(issues);
+    }
 
     return orderReference.id;
+  }
+
+  /// Corrects the cart to match what the store really has.
+  void _syncCart(CartService cart, List<StockIssue> issues) {
+    for (final StockIssue issue in issues) {
+      if (issue.soldOut) {
+        cart.removeFromCart(issue.name);
+      } else {
+        cart.updateStockLimit(issue.name, issue.available);
+      }
+    }
   }
 
   // ============================================================
@@ -184,6 +346,8 @@ class OrderService {
   // re-read inside a transaction, so if the store confirmed the order a
   // moment ago the customer gets a clear message instead of overwriting it.
   // The Firestore rules enforce the same restriction on the server.
+  //
+  // NOTE: restoring the stock of a cancelled order comes with Feature 4.
   // ============================================================
 
   Future<void> cancelOrder(String orderId, {String reason = ''}) async {

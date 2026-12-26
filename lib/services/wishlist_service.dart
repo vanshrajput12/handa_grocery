@@ -28,9 +28,13 @@ class WishlistService {
       'image': product.image,
       'price': product.price,
       'description': product.description,
+      // Which product this is, so stock can be checked later.
+      if (product.id.isNotEmpty) 'productId': product.id,
+      if (product.category.isNotEmpty) 'category': product.category,
       'addedAt': FieldValue.serverTimestamp(),
     });
   }
+
   // REMOVE FROM WISHLIST
 
   Future<void> removeFromWishlist(String productName) async {
@@ -51,16 +55,18 @@ class WishlistService {
         .orderBy('addedAt', descending: true)
         .snapshots()
         .map((snapshot) {
-          return snapshot.docs.map((doc) {
-            final data = doc.data();
+      return snapshot.docs.map((doc) {
+        final data = doc.data();
 
-            return CardItemModel(
-              text: data['text'] ?? '',
-              image: data['image'] ?? '',
-              price: data['price'] ?? '',
-              description: data['description'] ?? '',
-            );
-          }).toList();
-        });
+        return CardItemModel(
+          text: data['text'] ?? '',
+          image: data['image'] ?? '',
+          price: data['price'] ?? '',
+          description: data['description'] ?? '',
+          id: (data['productId'] ?? '').toString(),
+          category: (data['category'] ?? '').toString(),
+        );
+      }).toList();
+    });
   }
 }
