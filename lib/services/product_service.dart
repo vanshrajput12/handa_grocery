@@ -89,4 +89,53 @@ class ProductService {
 
     return controller.stream;
   }
+
+  // ============================================================
+  // SINGLE PRODUCT (live stock on the detail page, order checks)
+  // ============================================================
+
+  /// Finds a product document by its name in any category.
+  /// Used only for older saved data that does not know its document.
+  Future<DocumentReference<Map<String, dynamic>>?> findReferenceByName(
+      String name,
+      ) async {
+    final String clean = name.trim();
+    if (clean.isEmpty) return null;
+
+    final categories = await _db.collection('categories').get();
+
+    for (final category in categories.docs) {
+      final snapshot = await _db
+          .collection(category.id)
+          .where('text', isEqualTo: clean)
+          .limit(1)
+          .get();
+
+      if (snapshot.docs.isNotEmpty) return snapshot.docs.first.reference;
+    }
+
+    return null;
+  }
+
+  /// The product's document: direct when its ID and category are known,
+  /// otherwise looked up by name. null when the product no longer exists.
+  Future<DocumentReference<Map<String, dynamic>>?> resolveReference(
+      CardItemModel product,
+      ) async {
+    if (product.hasReference) {
+      return _db.collection(product.category).doc(product.id);
+    }
+
+    return findReferenceByName(product.text);
+  }
+
+  /// Live updates of one product. Emits null when it is deleted.
+  Stream<CardItemModel?> streamProduct(
+      DocumentReference<Map<String, dynamic>> reference,
+      ) {
+    return reference.snapshots().map(
+          (snapshot) =>
+      snapshot.exists ? CardItemModel.fromFirestore(snapshot) : null,
+    );
+  }
 }
