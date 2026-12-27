@@ -11,9 +11,46 @@ class HomePageCardItem extends StatelessWidget {
 
   const HomePageCardItem({super.key, required this.cardItemModel});
 
+  void _addToCart(BuildContext context) {
+    const primaryGreen = Color(0xFF248A52);
+
+    final CartAddResult result = CartService().addToCart(
+      cardItemModel,
+      quantity: 1,
+    );
+
+    final String message = switch (result) {
+      CartAddResult.added => '${cardItemModel.text} added to cart',
+      CartAddResult.limitReached =>
+      'Only ${cardItemModel.maxOrderable} available in stock',
+      CartAddResult.outOfStock => '${cardItemModel.text} is out of stock',
+    };
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: GoogleFonts.poppins(fontSize: 12),
+        ),
+        backgroundColor: primaryGreen,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(15),
+        duration: const Duration(seconds: 1),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const primaryGreen = Color(0xFF248A52);
+    const orangeSoft = Color(0xFFFFEFDD);
+    const orangeText = Color(0xFFC25E00);
+
+    final bool inStock = cardItemModel.inStock;
 
     return InkWell(
       borderRadius: BorderRadius.circular(22),
@@ -60,6 +97,63 @@ class HomePageCardItem extends StatelessWidget {
                         ),
                       ),
                     ),
+
+                    // Out of stock: fade the picture and say so
+                    if (!inStock)
+                      Positioned.fill(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(17),
+                          child: ColoredBox(
+                            color: Colors.white.withValues(alpha: 0.72),
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF6B756D),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  'Out of stock',
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    // Few left
+                    if (cardItemModel.isLowStock)
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: orangeSoft,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            'Only ${cardItemModel.stockQuantity} left',
+                            style: GoogleFonts.poppins(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: orangeText,
+                            ),
+                          ),
+                        ),
+                      ),
+
                     // Pack size, e.g. 500 g
                     if (cardItemModel.unit.isNotEmpty)
                       Positioned(
@@ -117,48 +211,31 @@ class HomePageCardItem extends StatelessWidget {
                             style: GoogleFonts.poppins(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: primaryGreen,
+                              color: inStock
+                                  ? primaryGreen
+                                  : const Color(0xFF89958B),
                             ),
                           ),
                         ),
                         const SizedBox(width: 6),
 
-                        // Filled green add button
+                        // Add button: green, or grey when out of stock
                         Material(
-                          color: primaryGreen,
+                          color: inStock
+                              ? primaryGreen
+                              : const Color(0xFFE3E8E4),
                           borderRadius: BorderRadius.circular(12),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
-                            onTap: () {
-                              CartService().addToCart(
-                                cardItemModel,
-                                quantity: 1,
-                              );
-                              ScaffoldMessenger.of(
-                                context,
-                              ).hideCurrentSnackBar();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '${cardItemModel.text} added to cart',
-                                    style: GoogleFonts.poppins(fontSize: 12),
-                                  ),
-                                  backgroundColor: primaryGreen,
-                                  behavior: SnackBarBehavior.floating,
-                                  margin: const EdgeInsets.all(15),
-                                  duration: const Duration(seconds: 1),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                              );
-                            },
-                            child: const SizedBox(
+                            onTap: inStock ? () => _addToCart(context) : null,
+                            child: SizedBox(
                               height: 36,
                               width: 36,
                               child: Icon(
                                 Icons.add_rounded,
-                                color: Colors.white,
+                                color: inStock
+                                    ? Colors.white
+                                    : const Color(0xFF9AA59C),
                                 size: 23,
                               ),
                             ),

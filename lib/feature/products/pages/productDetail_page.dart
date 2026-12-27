@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:handa_grocery/feature/home/model/CardItem_model.dart';
 import '../../../core/widgets/Widgets.dart';
 import '../../../core/widgets/unit_box.dart';
 import '../../../services/cart_service.dart';
+import '../../../services/product_service.dart';
 import '../../../services/wishlist_service.dart';
 
 class ProductDetailScreen extends StatefulWidget {
@@ -20,13 +23,24 @@ class ProductDetailScreen extends StatefulWidget {
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
   final WishlistService _wishlistService = WishlistService();
+  final ProductService _productService = ProductService();
 
   static const green = Color(0xFF248A52);
   static const deepGreen = Color(0xFF14573A);
   static const lightGreen = Color(0xFFEAF6ED);
   static const darkText = Color(0xFF25352A);
-  static const amberSoft = Color(0xFFFFF4D6);
-  static const amberText = Color(0xFF9A6B00);
+  static const orangeSoft = Color(0xFFFFEFDD);
+  static const orangeText = Color(0xFFC25E00);
+  static const greySoft = Color(0xFFEFF1EF);
+  static const greyText = Color(0xFF6B756D);
+
+  /// The product as it is now in the store (live stock). Starts with the
+  /// product that was passed in.
+  late CardItemModel _product;
+  StreamSubscription<CardItemModel?>? _productSub;
+
+  /// true when the product was deleted from the store.
+  bool _removed = false;
 
   bool isWishlisted = false;
   bool isLoadingWishlist = true;
@@ -35,7 +49,65 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _product = widget.product;
     _checkWishlist();
+    _watchProduct();
+  }
+
+  @override
+  void dispose() {
+    _productSub?.cancel();
+    super.dispose();
+  }
+
+  /// Follows the product document so stock changes show immediately.
+  Future<void> _watchProduct() async {
+    try {
+      final reference = await _productService.resolveReference(_product);
+
+      if (!mounted) return;
+
+      if (reference == null) {
+        // Not found in the store any more.
+        setState(() => _removed = true);
+        return;
+      }
+
+      _productSub = _productService.streamProduct(reference).listen(
+            (fresh) {
+          if (!mounted) return;
+
+          setState(() {
+            if (fresh == null) {
+              _removed = true;
+            } else {
+              _removed = false;
+              _product = fresh;
+            }
+            _clampQuantity();
+          });
+        },
+        onError: (_) {},
+      );
+    } catch (_) {
+      // Stock information is optional here: the order itself checks again.
+    }
+  }
+
+  bool get _soldOut => _removed || !_product.inStock;
+
+  int? get _maxQuantity => _product.maxOrderable;
+
+  void _clampQuantity() {
+    final int? max = _maxQuantity;
+
+    if (max == null) return;
+
+    if (max <= 0) {
+      quantity = 1;
+    } else if (quantity > max) {
+      quantity = max;
+    }
   }
 
   Future<void> _checkWishlist() async {
@@ -57,9 +129,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
     try {
       if (isWishlisted) {
-        await _wishlistService.removeFromWishlist(widget.product.text);
+        await _wishlistService.removeFromWishlist(_product.text);
       } else {
-        await _wishlistService.addToWishlist(widget.product);
+        await _wishlistService.addToWishlist(_product);
       }
 
       if (!mounted) return;
@@ -105,7 +177,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   double get _unitPrice {
     return double.tryParse(
-      widget.product.price.replaceAll(RegExp(r'[^0-9.]'), ''),
+      _product.price.replaceAll(RegExp(r'[^0-9.]'), ''),
     ) ??
         0;
   }
@@ -116,9 +188,57 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         : price.toStringAsFixed(2);
   }
 
+  void _increaseQuantity() {
+    final int? max = _maxQuantity;
+
+    if (max != null && quantity >= max) {
+      _showMessage(
+        'Only $max available in stock',
+        icon: Icons.inventory_2_outlined,
+      );
+      return;
+    }
+
+    setState(() => quantity++);
+  }
+
+  void _addToCart() {
+    if (_unitPrice <= 0) {
+      _showMessage(
+        'This product has an invalid price.',
+        icon: Icons.error_outline_rounded,
+      );
+      return;
+    }
+
+    final CartAddResult result =
+    CartService().addToCart(_product, quantity: quantity);
+
+    switch (result) {
+      case CartAddResult.added:
+        _showMessage(
+          '${_product.text} added to cart',
+          icon: Icons.shopping_cart_rounded,
+        );
+        break;
+      case CartAddResult.limitReached:
+        _showMessage(
+          'Only ${_product.maxOrderable} available in stock',
+          icon: Icons.inventory_2_outlined,
+        );
+        break;
+      case CartAddResult.outOfStock:
+        _showMessage(
+          '${_product.text} is out of stock',
+          icon: Icons.remove_shopping_cart_outlined,
+        );
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final product = widget.product;
+    final product = _product;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9F6),
@@ -204,34 +324,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
                               Row(
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: lightGreen,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.check_circle_rounded,
-                                          color: green,
-                                          size: 16,
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          'Available',
-                                          style: GoogleFonts.poppins(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: green,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                                  _availabilityChip(),
                                   const SizedBox(width: 10),
                                   Icon(
                                     Icons.shopping_basket_outlined,
@@ -260,7 +353,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     style: GoogleFonts.poppins(
                                       fontSize: 29,
                                       fontWeight: FontWeight.w800,
-                                      color: green,
+                                      color: _soldOut ? greyText : green,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -331,72 +424,81 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               const SizedBox(height: 22),
 
                               // QUANTITY
-                              Row(
-                                mainAxisAlignment:
-                                MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Column(
-                                    crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Select Quantity',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700,
-                                          color: darkText,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        'Choose how many you need',
-                                        style: GoogleFonts.poppins(
-                                          fontSize: 11,
-                                          color: Colors.grey.shade600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: const Color(0xFFDDE9DE),
-                                      ),
-                                    ),
-                                    child: Row(
+                              Opacity(
+                                opacity: _soldOut ? 0.5 : 1,
+                                child: Row(
+                                  mainAxisAlignment:
+                                  MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Column(
+                                      crossAxisAlignment:
+                                      CrossAxisAlignment.start,
                                       children: [
-                                        _quantityButton(
-                                          icon: Icons.remove_rounded,
-                                          onTap: () {
-                                            if (quantity > 1) {
-                                              setState(() => quantity--);
-                                            }
-                                          },
-                                        ),
-                                        SizedBox(
-                                          width: 32,
-                                          child: Center(
-                                            child: Text(
-                                              '$quantity',
-                                              style: GoogleFonts.poppins(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w700,
-                                                color: darkText,
-                                              ),
-                                            ),
+                                        Text(
+                                          'Select Quantity',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                            color: darkText,
                                           ),
                                         ),
-                                        _quantityButton(
-                                          icon: Icons.add_rounded,
-                                          onTap: () =>
-                                              setState(() => quantity++),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          _soldOut
+                                              ? 'Currently unavailable'
+                                              : 'Choose how many you need',
+                                          style: GoogleFonts.poppins(
+                                            fontSize: 11,
+                                            color: Colors.grey.shade600,
+                                          ),
                                         ),
                                       ],
                                     ),
-                                  ),
-                                ],
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius:
+                                        BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: const Color(0xFFDDE9DE),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          _quantityButton(
+                                            icon: Icons.remove_rounded,
+                                            onTap: () {
+                                              if (!_soldOut && quantity > 1) {
+                                                setState(() => quantity--);
+                                              }
+                                            },
+                                          ),
+                                          SizedBox(
+                                            width: 32,
+                                            child: Center(
+                                              child: Text(
+                                                '$quantity',
+                                                style: GoogleFonts.poppins(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: darkText,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          _quantityButton(
+                                            icon: Icons.add_rounded,
+                                            onTap: () {
+                                              if (!_soldOut) {
+                                                _increaseQuantity();
+                                              }
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
 
                               const SizedBox(height: 22),
@@ -510,7 +612,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       style: GoogleFonts.poppins(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
-                        color: green,
+                        color: _soldOut ? greyText : green,
                       ),
                     ),
                   ],
@@ -522,25 +624,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 child: SizedBox(
                   height: 52,
                   child: ElevatedButton(
-                    onPressed: () {
-                      if (_unitPrice <= 0) {
-                        _showMessage(
-                          'This product has an invalid price.',
-                          icon: Icons.error_outline_rounded,
-                        );
-                        return;
-                      }
-
-                      CartService().addToCart(product, quantity: quantity);
-
-                      _showMessage(
-                        '${product.text} added to cart',
-                        icon: Icons.shopping_cart_rounded,
-                      );
-                    },
+                    onPressed: _soldOut ? null : _addToCart,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: green,
                       foregroundColor: Colors.white,
+                      disabledBackgroundColor: const Color(0xFFE3E8E4),
+                      disabledForegroundColor: greyText,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
@@ -549,11 +638,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.shopping_cart_outlined, size: 19),
+                        Icon(
+                          _soldOut
+                              ? Icons.remove_shopping_cart_outlined
+                              : Icons.shopping_cart_outlined,
+                          size: 19,
+                        ),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
-                            'Add to Cart',
+                            _soldOut ? 'Out of Stock' : 'Add to Cart',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.poppins(
@@ -570,6 +664,53 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  // AVAILABILITY CHIP: Available / Only N left / Out of stock
+  Widget _availabilityChip() {
+    final String label;
+    final IconData icon;
+    final Color background;
+    final Color foreground;
+
+    if (_soldOut) {
+      label = 'Out of stock';
+      icon = Icons.remove_shopping_cart_outlined;
+      background = greySoft;
+      foreground = greyText;
+    } else if (_product.isLowStock) {
+      label = 'Only ${_product.stockQuantity} left';
+      icon = Icons.inventory_2_outlined;
+      background = orangeSoft;
+      foreground = orangeText;
+    } else {
+      label = 'Available';
+      icon = Icons.check_circle_rounded;
+      background = lightGreen;
+      foreground = green;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: foreground, size: 16),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: GoogleFonts.poppins(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: foreground,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -602,20 +743,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   vertical: 7,
                 ),
                 decoration: BoxDecoration(
-                  color: amberSoft,
+                  color: orangeSoft,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.eco_outlined, size: 16, color: amberText),
+                    const Icon(Icons.eco_outlined, size: 16, color: orangeText),
                     const SizedBox(width: 5),
                     Text(
                       'Fresh Grocery',
                       style: GoogleFonts.poppins(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: amberText,
+                        color: orangeText,
                       ),
                     ),
                   ],
@@ -632,19 +773,30 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(10),
-              child: Hero(
-                tag: product.text,
-                child: ProductImage(path: product.image, fit: BoxFit.cover),
+              child: Opacity(
+                opacity: _soldOut ? 0.45 : 1,
+                child: Hero(
+                  tag: product.text,
+                  child: ProductImage(path: product.image, fit: BoxFit.cover),
+                ),
               ),
             ),
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.check_circle_rounded, color: green, size: 16),
+              Icon(
+                _soldOut
+                    ? Icons.remove_shopping_cart_outlined
+                    : Icons.check_circle_rounded,
+                color: _soldOut ? greyText : green,
+                size: 16,
+              ),
               const SizedBox(width: 6),
               Text(
-                'A fresh choice for your daily needs',
+                _soldOut
+                    ? 'This product is currently out of stock'
+                    : 'A fresh choice for your daily needs',
                 style: GoogleFonts.poppins(
                   fontSize: 11,
                   color: Colors.grey.shade600,

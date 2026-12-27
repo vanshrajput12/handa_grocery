@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/widgets/Widgets.dart';
 import '../../../services/cart_service.dart';
 import '../../checkout/pages/checkout_page.dart';
+import '../model/cart_item_model.dart';
 
 class CartScreen extends StatelessWidget {
   /// true when the screen is a tab inside the bottom navigation:
@@ -54,7 +55,7 @@ class CartScreen extends StatelessWidget {
                     if (index == items.length) {
                       return _continueShoppingOutlined(context);
                     }
-                    return _cartItemCard(items[index]);
+                    return _cartItemCard(context, items[index]);
                   },
                 ),
               ),
@@ -80,6 +81,25 @@ class CartScreen extends StatelessWidget {
     if (Navigator.of(context).canPop()) {
       Navigator.pop(context);
     }
+  }
+
+  void _showMessage(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: GoogleFonts.poppins(fontSize: 12),
+        ),
+        backgroundColor: green,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(15),
+        duration: const Duration(seconds: 2),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+      ),
+    );
   }
 
   // ================= GREEN CURVED HEADER =================
@@ -170,8 +190,11 @@ class CartScreen extends StatelessWidget {
   }
 
   // ================= CART ITEM CARD (swipe left to remove) =================
-  Widget _cartItemCard(dynamic item) {
+  Widget _cartItemCard(BuildContext context, CartItemModel item) {
     final double lineTotal = (item.unitPrice * item.quantity).toDouble();
+
+    final int? limit = item.stockLimit;
+    final bool atLimit = limit != null && item.quantity >= limit;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
@@ -288,6 +311,20 @@ class CartScreen extends StatelessWidget {
                       ),
                     ),
 
+                    // Shown when the quantity reached the stock in the store
+                    if (atLimit)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          "Max available: $limit",
+                          style: GoogleFonts.poppins(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: orangeText,
+                          ),
+                        ),
+                      ),
+
                     const SizedBox(height: 10),
 
                     // QUANTITY PILL + LINE TOTAL
@@ -324,10 +361,19 @@ class CartScreen extends StatelessWidget {
                               ),
                               _quantityButton(
                                 icon: Icons.add_rounded,
+                                enabled: !atLimit,
                                 onTap: () {
+                                  final bool increased =
                                   cartService.increaseQuantity(
                                     item.product.text,
                                   );
+
+                                  if (!increased) {
+                                    _showMessage(
+                                      context,
+                                      'Only $limit available in stock',
+                                    );
+                                  }
                                 },
                               ),
                             ],
@@ -655,6 +701,7 @@ class CartScreen extends StatelessWidget {
   Widget _quantityButton({
     required IconData icon,
     required VoidCallback onTap,
+    bool enabled = true,
   }) {
     return InkWell(
       onTap: onTap,
@@ -662,7 +709,11 @@ class CartScreen extends StatelessWidget {
       child: SizedBox(
         width: 32,
         height: 32,
-        child: Icon(icon, size: 18, color: green),
+        child: Icon(
+          icon,
+          size: 18,
+          color: enabled ? green : Colors.grey.shade400,
+        ),
       ),
     );
   }
