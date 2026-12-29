@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/widgets/Widgets.dart';
 import '../../../services/order_service.dart';
+import '../services/order_policy.dart';
 
 class _TrackStep {
   final String title;
@@ -557,12 +558,18 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
     );
   }
 
+  // ============================================================
+  // CANCELLED ORDER INFORMATION
+  // ============================================================
+
   Widget _cancelledCard(
       Map<String, dynamic> order,
       Map<String, dynamic> times,
       ) {
     final String cancelledBy = order['cancelledBy']?.toString() ?? '';
     final String reason = order['cancelReason']?.toString().trim() ?? '';
+    final String payment =
+        order['paymentStatus']?.toString().trim().toLowerCase() ?? '';
 
     final DateTime? time = (times['cancelled'] is Timestamp
         ? times['cancelled'] as Timestamp
@@ -576,6 +583,12 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         : (cancelledBy == 'admin'
         ? 'This order was cancelled by the store.'
         : 'This order was cancelled.');
+
+    // There is no refund workflow yet, so nothing is promised here.
+    final String paymentNote = payment == 'paid'
+        ? 'You had already paid for this order. Please contact the store '
+        'about your payment.'
+        : 'No payment was taken for this order.';
 
     return _card(
       child: Row(
@@ -618,7 +631,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                   ),
                 ],
                 if (reason.isNotEmpty) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     'Reason: $reason',
                     style: GoogleFonts.poppins(
@@ -628,6 +641,15 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                     ),
                   ),
                 ],
+                const SizedBox(height: 8),
+                Text(
+                  paymentNote,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11.5,
+                    height: 1.45,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
               ],
             ),
           ),
@@ -984,9 +1006,8 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   }) {
     if (cancelled || delivered) return const SizedBox.shrink();
 
-    final bool canCancel = status.trim().toLowerCase() == 'order placed';
-
-    if (!canCancel) {
+    // Past the cutoff: explain instead of offering the button.
+    if (!OrderPolicy.canCustomerCancel(status)) {
       return Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -1000,8 +1021,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'This order has been confirmed by the store, so it can no '
-                    'longer be cancelled from the app.',
+                OrderPolicy.tooLateMessage(status),
                 style: GoogleFonts.poppins(
                   fontSize: 11.5,
                   height: 1.5,
@@ -1049,7 +1069,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          'You can cancel until the store confirms your order.',
+          'You can cancel until the store starts preparing your order.',
           textAlign: TextAlign.center,
           style: GoogleFonts.poppins(
             fontSize: 11,
@@ -1061,13 +1081,15 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   }
 
   Future<void> _confirmCancel() async {
+    if (_cancelling) return;
+
     final String? reason = await showDialog<String>(
       context: context,
       builder: (_) => const _CancelOrderDialog(),
     );
 
     // Dialog dismissed or "Keep order" pressed
-    if (reason == null) return;
+    if (reason == null || !mounted) return;
 
     setState(() => _cancelling = true);
 
@@ -1398,7 +1420,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
 }
 
 // ==============================================================
-// CANCEL DIALOG
+// CANCEL DIALOG: choose a reason, then confirm
 // ==============================================================
 
 class _CancelOrderDialog extends StatefulWidget {
@@ -1410,19 +1432,100 @@ class _CancelOrderDialog extends StatefulWidget {
 
 class _CancelOrderDialogState extends State<_CancelOrderDialog> {
   static const green = Color(0xFF248A52);
+  static const lightGreen = Color(0xFFEAF6ED);
   static const darkText = Color(0xFF25352A);
   static const orange = Color(0xFFFF9800);
+  static const orangeText = Color(0xFFC25E00);
 
-  final TextEditingController _reason = TextEditingController();
+  final TextEditingController _other = TextEditingController();
+
+  String? _selected;
+  String? _error;
 
   @override
   void dispose() {
-    _reason.dispose();
+    _other.dispose();
     super.dispose();
+  }
+
+  void _submit() {
+    final String? choice = _selected;
+
+    if (choice == null) {
+      setState(() => _error = 'Please select a reason');
+      return;
+    }
+
+    if (choice == OrderPolicy.other) {
+      final String text = _other.text.trim();
+
+      if (text.length < 3) {
+        setState(() => _error = 'Please tell us the reason');
+        return;
+      }
+
+      Navigator.pop(context, 'Other: $text');
+      return;
+    }
+
+    Navigator.pop(context, choice);
+  }
+
+  Widget _reasonTile(String reason) {
+    final bool selected = _selected == reason;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() {
+          _selected = reason;
+          _error = null;
+        }),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: selected ? lightGreen : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? green : const Color(0xFFE3ECE5),
+              width: selected ? 1.4 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                size: 20,
+                color: selected ? green : Colors.grey.shade400,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  reason,
+                  style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: darkText,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final OutlineInputBorder normal = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: Color(0xFFE3ECE5)),
+    );
+
     return AlertDialog(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.white,
@@ -1434,48 +1537,66 @@ class _CancelOrderDialogState extends State<_CancelOrderDialog> {
           color: darkText,
         ),
       ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'This cannot be undone. You can place a new order any time.',
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              height: 1.5,
-              color: Colors.grey.shade700,
-            ),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Please tell us why. This cannot be undone.',
+                style: GoogleFonts.poppins(
+                  fontSize: 13,
+                  height: 1.5,
+                  color: Colors.grey.shade700,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ...OrderPolicy.cancelReasons.map(_reasonTile),
+              if (_selected == OrderPolicy.other) ...[
+                const SizedBox(height: 4),
+                TextField(
+                  controller: _other,
+                  maxLength: 100,
+                  maxLines: 2,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                  style: GoogleFonts.poppins(fontSize: 13),
+                  decoration: InputDecoration(
+                    hintText: 'Write your reason',
+                    hintStyle: GoogleFonts.poppins(
+                      fontSize: 13,
+                      color: Colors.grey.shade500,
+                    ),
+                    counterText: '',
+                    filled: true,
+                    fillColor: const Color(0xFFF7F9F6),
+                    border: normal,
+                    enabledBorder: normal,
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: green, width: 1.4),
+                    ),
+                  ),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _error!,
+                  style: GoogleFonts.poppins(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: orangeText,
+                  ),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _reason,
-            maxLength: 100,
-            maxLines: 2,
-            textCapitalization: TextCapitalization.sentences,
-            style: GoogleFonts.poppins(fontSize: 13),
-            decoration: InputDecoration(
-              hintText: 'Reason (optional)',
-              hintStyle: GoogleFonts.poppins(
-                fontSize: 13,
-                color: Colors.grey.shade500,
-              ),
-              filled: true,
-              fillColor: const Color(0xFFF7F9F6),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFFE3ECE5)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFFE3ECE5)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: green, width: 1.4),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
       actions: [
         TextButton(
@@ -1489,7 +1610,7 @@ class _CancelOrderDialogState extends State<_CancelOrderDialog> {
           ),
         ),
         ElevatedButton(
-          onPressed: () => Navigator.pop(context, _reason.text.trim()),
+          onPressed: _submit,
           style: ElevatedButton.styleFrom(
             backgroundColor: orange,
             foregroundColor: Colors.white,
@@ -1499,7 +1620,7 @@ class _CancelOrderDialogState extends State<_CancelOrderDialog> {
             ),
           ),
           child: Text(
-            'Cancel order',
+            'Yes, cancel order',
             style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
           ),
         ),
