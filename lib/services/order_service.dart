@@ -3,7 +3,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:handa_grocery/feature/cart/model/cart_item_model.dart';
 import 'package:handa_grocery/feature/home/model/CardItem_model.dart';
 
+import '../feature/orders/services/order_policy.dart';
 import 'cart_service.dart';
+import 'order_policy.dart';
 import 'product_service.dart';
 import 'stock_exceptions.dart';
 
@@ -28,9 +30,18 @@ class _StockLine {
   final DocumentReference<Map<String, dynamic>> reference;
 }
 
-/// A stock deduction decided inside the transaction.
+/// A stock deduction decided inside the order transaction.
 class _Deduction {
-  const _Deduction(this.reference, this.newStock);
+  const _Deduction(this.reference, this.newStock, this.quantity);
+
+  final DocumentReference<Map<String, dynamic>> reference;
+  final int newStock;
+  final int quantity;
+}
+
+/// Units of a cancelled order that go back on the shelf.
+class _Release {
+  const _Release(this.reference, this.newStock);
 
   final DocumentReference<Map<String, dynamic>> reference;
   final int newStock;
@@ -57,7 +68,8 @@ class OrderService {
   // One all-or-nothing transaction:
   //   1. re-read every product in the cart
   //   2. check the stock
-  //   3. deduct the quantities
+  //   3. deduct the quantities and remember them on each product
+  //      (reservations.<orderId>), so a cancel can return exactly that
   //   4. create the order
   // If anything is short, nothing is saved and a StockException tells the
   // customer what to fix. The cart is corrected automatically.
@@ -242,7 +254,7 @@ class OrderService {
 
         stockLines['${line.reference.parent.id}__${line.reference.id}'] =
             wanted;
-        deductions.add(_Deduction(line.reference, stock - wanted));
+        deductions.add(_Deduction(line.reference, stock - wanted, wanted));
       }
 
       // Anything short: save nothing.
@@ -254,6 +266,8 @@ class OrderService {
           'isAvailable': deduction.newStock > 0,
           'updatedAt': FieldValue.serverTimestamp(),
           'lastOrderId': orderReference.id,
+          // The units this order holds. Cancelling returns exactly this.
+          'reservations.${orderReference.id}': deduction.quantity,
         });
       }
 
@@ -342,22 +356,33 @@ class OrderService {
   // ============================================================
   // CANCEL ORDER (customer)
   //
-  // Allowed only while the order is still "Order Placed". The status is
-  // re-read inside a transaction, so if the store confirmed the order a
-  // moment ago the customer gets a clear message instead of overwriting it.
-  // The Firestore rules enforce the same restriction on the server.
-  //
-  // NOTE: restoring the stock of a cancelled order comes with Feature 4.
+  // One transaction:
+  //   - the status is re-read, so a status change made a moment ago by the
+  //     store is never overwritten, and a second cancel is refused
+  //   - the units this order holds go back on the shelf (exactly once: the
+  //     record of them is removed in the same transaction)
+  //   - the order becomes Cancelled, with the reason
+  // The Firestore rules enforce the same limits on the server.
   // ============================================================
 
-  Future<void> cancelOrder(String orderId, {String reason = ''}) async {
+  Future<void> cancelOrder(String orderId, {required String reason}) async {
     final User? user = _auth.currentUser;
 
     if (user == null) {
       throw const OrderCancelException('Please log in again.');
     }
 
-    final DocumentReference<Map<String, dynamic>> reference = _firestore
+    final String cleanReason = reason.trim();
+
+    if (cleanReason.length < 3) {
+      throw const OrderCancelException('Please select a reason.');
+    }
+
+    if (cleanReason.length > 120) {
+      throw const OrderCancelException('Please keep the reason shorter.');
+    }
+
+    final DocumentReference<Map<String, dynamic>> orderReference = _firestore
         .collection('users')
         .doc(user.uid)
         .collection('orders')
@@ -365,7 +390,7 @@ class OrderService {
 
     await _firestore.runTransaction((transaction) async {
       final DocumentSnapshot<Map<String, dynamic>> snapshot =
-      await transaction.get(reference);
+      await transaction.get(orderReference);
 
       final Map<String, dynamic>? data = snapshot.data();
 
@@ -379,25 +404,86 @@ class OrderService {
         throw const OrderCancelException('This order is already cancelled.');
       }
 
-      if (status != 'Order Placed') {
-        throw OrderCancelException(
-          'This order is already $status and can no longer be cancelled.',
-        );
+      if (!OrderPolicy.canCustomerCancel(status)) {
+        throw OrderCancelException(OrderPolicy.tooLateMessage(status));
       }
 
-      final Map<String, dynamic> updates = {
+      // All reads first...
+      final List<_Release> releases =
+      await _collectReleases(transaction, orderId, data);
+
+      // ...then all writes.
+      for (final _Release release in releases) {
+        transaction.update(release.reference, {
+          'stockQuantity': release.newStock,
+          'isAvailable': release.newStock > 0,
+          'updatedAt': FieldValue.serverTimestamp(),
+          'lastOrderId': orderId,
+          'reservations.$orderId': FieldValue.delete(),
+        });
+      }
+
+      transaction.update(orderReference, {
         'orderStatus': 'Cancelled',
         'updatedAt': FieldValue.serverTimestamp(),
         'cancelledBy': 'customer',
+        'cancelReason': cleanReason,
         'statusTimes.cancelled': FieldValue.serverTimestamp(),
-      };
+      });
+    });
+  }
 
-      final String cleanReason = reason.trim();
-      if (cleanReason.isNotEmpty) {
-        updates['cancelReason'] = cleanReason;
+  /// Works out which products get stock back, from the record each product
+  /// keeps of this order (reservations.<orderId>). Products that were deleted
+  /// or no longer track stock are skipped.
+  Future<List<_Release>> _collectReleases(
+      Transaction transaction,
+      String orderId,
+      Map<String, dynamic> orderData,
+      ) async {
+    final dynamic rawLines = orderData['stockLines'];
+
+    if (rawLines is! Map) return <_Release>[];
+
+    final List<_Release> releases = [];
+
+    for (final dynamic rawKey in rawLines.keys) {
+      final String key = rawKey.toString();
+
+      // Key format: <category>__<productId>. Product IDs never contain "__".
+      final int split = key.lastIndexOf('__');
+      if (split <= 0 || split + 2 >= key.length) continue;
+
+      final String category = key.substring(0, split);
+      final String productId = key.substring(split + 2);
+
+      if (category.contains('/') ||
+          category == 'users' ||
+          category == 'categories') {
+        continue;
       }
 
-      transaction.update(reference, updates);
-    });
+      final DocumentReference<Map<String, dynamic>> reference =
+      _firestore.collection(category).doc(productId);
+
+      final DocumentSnapshot<Map<String, dynamic>> snapshot =
+      await transaction.get(reference);
+
+      final Map<String, dynamic>? product = snapshot.data();
+
+      if (!snapshot.exists || product == null) continue;
+
+      final dynamic reservations = product['reservations'];
+      if (reservations is! Map) continue;
+
+      final dynamic held = reservations[orderId];
+      final dynamic stock = product['stockQuantity'];
+
+      if (held is! num || held <= 0 || stock is! num) continue;
+
+      releases.add(_Release(reference, stock.toInt() + held.toInt()));
+    }
+
+    return releases;
   }
 }
