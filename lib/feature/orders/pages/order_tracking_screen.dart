@@ -5,6 +5,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/widgets/Widgets.dart';
+import '../../../services/invoice_service.dart';
+
 import '../../../services/order_service.dart';
 import '../services/order_policy.dart';
 
@@ -47,6 +49,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
   final OrderService _orderService = OrderService();
   Stream<DocumentSnapshot<Map<String, dynamic>>>? _stream;
   bool _cancelling = false;
+  bool _invoiceBusy = false;
 
   @override
   void initState() {
@@ -196,6 +199,13 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         const SizedBox(height: 20),
         _sectionTitle('Payment'),
         _paymentCard(order),
+
+        // A cancelled order has nothing to bill.
+        if (!cancelled) ...[
+          const SizedBox(height: 20),
+          _sectionTitle('Invoice'),
+          _invoiceCard(order),
+        ],
 
         const SizedBox(height: 22),
         _cancelSection(status: status, cancelled: cancelled, delivered: delivered),
@@ -993,6 +1003,155 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
         ),
       ],
     );
+  }
+
+  // ============================================================
+  // INVOICE
+  // ============================================================
+
+  Widget _invoiceCard(Map<String, dynamic> order) {
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _iconTile(Icons.picture_as_pdf_outlined),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Invoice (PDF)',
+                      style: GoogleFonts.poppins(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: darkText,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      InvoiceService.invoiceNumber(widget.orderId, order),
+                      style: GoogleFonts.poppins(
+                        fontSize: 11.5,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _invoiceBusy ? null : () => _previewInvoice(order),
+                  icon: const Icon(Icons.print_outlined, size: 19),
+                  label: Text(
+                    'View / Print',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: green,
+                    side: const BorderSide(color: Color(0xFFBFE0C9), width: 1.3),
+                    minimumSize: const Size(0, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _invoiceBusy ? null : () => _shareInvoice(order),
+                  icon: _invoiceBusy
+                      ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: Colors.white,
+                    ),
+                  )
+                      : const Icon(Icons.download_rounded, size: 19),
+                  label: Text(
+                    _invoiceBusy ? 'Preparing...' : 'Download',
+                    style: GoogleFonts.poppins(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: green,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: green.withValues(alpha: 0.6),
+                    disabledForegroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size(0, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Download / share: opens the phone's share sheet with the PDF.
+  Future<void> _shareInvoice(Map<String, dynamic> order) async {
+    if (_invoiceBusy) return;
+
+    setState(() => _invoiceBusy = true);
+
+    try {
+      final bytes = await InvoiceService.build(
+        orderId: widget.orderId,
+        order: order,
+      );
+
+      await InvoiceService.share(bytes, widget.orderId);
+    } catch (e) {
+      debugPrint('Invoice error: $e');
+      if (mounted) {
+        _snack('Could not create the invoice. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _invoiceBusy = false);
+    }
+  }
+
+  /// View / print: opens a preview with Print and Save as PDF.
+  Future<void> _previewInvoice(Map<String, dynamic> order) async {
+    if (_invoiceBusy) return;
+
+    setState(() => _invoiceBusy = true);
+
+    try {
+      final bytes = await InvoiceService.build(
+        orderId: widget.orderId,
+        order: order,
+      );
+
+      await InvoiceService.preview(bytes, widget.orderId);
+    } catch (e) {
+      debugPrint('Invoice error: $e');
+      if (mounted) {
+        _snack('Could not create the invoice. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _invoiceBusy = false);
+    }
   }
 
   // ============================================================

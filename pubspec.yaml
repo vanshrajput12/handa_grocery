@@ -20,6 +20,9 @@ dependencies:
   crystal_navigation_bar: ^1.1.0
   lottie: ^3.6.1
 
+  archive: ^4.8.3
+
+
   # Opens the phone dialer (Call delivery partner on the tracking screen)
   url_launcher: ^6.3.0
 
